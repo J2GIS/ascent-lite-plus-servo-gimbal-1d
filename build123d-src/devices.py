@@ -1,21 +1,20 @@
-"""Чтение размеров покупных деталей.
+"""Чтение размеров покупных деталей из папки sizes.
 
-devices.toml - камера, передатчик, коаксиал и антенна.
-servos/*.toml - сервы, качалки и винты, копии файлов sizes.toml из github.com/J2GIS/3d-design-skills. Здесь их не правят:
-новые замеры вносят в базу, а сюда берут командой --update.
+Это копии файлов sizes.toml из базы github.com/J2GIS/3d-design-skills: сервы, качалки, винты, камера, передатчик, антенна.
+Здесь их не правят: новые замеры вносят в базу, а сюда берут командой --update.
 
 В коде:     srv = device("servo.sg90"); srv.body_l           -> 22.2
             device("servo.sg90", body_l="max").body_l        -> 23.1, край разброса вместо значения
 В консоли:  python devices.py                - проверить файлы и показать список
             python devices.py servo.sg90     - одно устройство, самые ненадёжные размеры сверху
-            python devices.py --update ПАПКА - взять свежие размеры серв из локальной копии 3d-design-skills
+            python devices.py --update ПАПКА - взять свежие размеры из локальной копии 3d-design-skills
 """
 import sys
 import tomllib
 from pathlib import Path
 from types import SimpleNamespace
 
-HERE = Path(__file__).resolve().parent
+SIZES = Path(__file__).resolve().parent / "sizes"
 
 KINDS = ("замер", "снимок", "паспорт", "чертёж", "масштаб", "фото", "аналог", "типовое")   # от надёжного к ненадёжному
 NO_LINK = ("замер", "снимок", "аналог", "типовое")
@@ -23,7 +22,7 @@ NO_LINK = ("замер", "снимок", "аналог", "типовое")
 
 def load():
     data = {}
-    for path in (HERE / "devices.toml", *sorted((HERE / "servos").glob("*.toml"))):
+    for path in sorted(SIZES.glob("*/*.toml")):
         for group, items in tomllib.loads(path.read_text(encoding="utf-8")).items():
             if twice := data.setdefault(group, {}).keys() & items.keys():
                 sys.exit(f"{path.name}: {group}.{', '.join(sorted(twice))} уже есть в другом файле")
@@ -83,16 +82,17 @@ def problems():
 
 
 def update(repo):
-    """Скопировать размеры серв из локальной копии 3d-design-skills."""
-    found = sorted((Path(repo) / "skills" / "servos").glob("*/sizes.toml"))
+    """Скопировать размеры из локальной копии 3d-design-skills: skills/<тип>/<модель>/sizes.toml -> sizes/<тип>/<модель>.toml."""
+    found = sorted((Path(repo) / "skills").glob("*/*/sizes.toml"))
     if not found:
-        sys.exit(f"в {repo} нет skills/servos/*/sizes.toml")
+        sys.exit(f"в {repo} нет skills/*/*/sizes.toml")
     for source in found:
-        copy = HERE / "servos" / f"{source.parent.name}.toml"
+        copy = SIZES / source.parent.parent.name / f"{source.parent.name}.toml"
+        copy.parent.mkdir(parents=True, exist_ok=True)
         text = source.read_text(encoding="utf-8")
         state = "новая" if not copy.exists() else "без изменений" if copy.read_text(encoding="utf-8") == text else "обновлена"
         copy.write_text(text, encoding="utf-8", newline="\n")
-        print(f"{source.parent.name}: {state}")
+        print(f"{copy.parent.name}/{copy.name}: {state}")
 
 
 def show(key):

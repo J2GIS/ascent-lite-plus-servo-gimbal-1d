@@ -15,8 +15,13 @@
 | [assembly](assembly) | посмотреть в CAD: сборка целиком, вместе с макетами покупных деталей |
 | [build123d-src](build123d-src) | модель на Python и [build123d](https://github.com/build123d/build123d), из неё получаются все STEP |
 
-Первоисточник здесь размеры и код, а не STEP. По размерам из `build123d-src` скрипты строят макеты покупных деталей и
-печатные детали, а из них сборку. Поэтому STEP руками не правят: при следующей пересборке файл запишется заново.
+Первоисточник здесь размеры и код, а не STEP. По размерам скрипты строят печатные детали и макеты покупных, а из них
+сборку. Поэтому STEP руками не правят: при следующей пересборке файл запишется заново.
+
+Размеры и макеты покупных деталей лежат в базе [3d-design-skills](https://github.com/J2GIS/3d-design-skills):
+[камера, передатчик и антенна](https://github.com/J2GIS/3d-design-skills/tree/main/skills/fpv/ascent_lite_plus),
+[серва и качалки](https://github.com/J2GIS/3d-design-skills/tree/main/skills/servos/mg90d). Здесь только копии размеров, в
+[build123d-src/sizes](build123d-src/sizes).
 
 ## Что печатать
 
@@ -54,13 +59,12 @@ PETG, слой 0,2 мм, 3 стенки, заполнение 15 %, без по�
 | SG90 | подходит | порта нет |
 | EMAX ES08MA | подходит | порта нет |
 
-На живой детали проверена только MG90D, остальное по размерам из
-[3d-design-skills](https://github.com/J2GIS/3d-design-skills).
+На живой детали проверена только MG90D, остальное по размерам из базы.
 
 Порт это строка в `PORTS` в [build123d-src/params.py](build123d-src/params.py). Он добавляет свою платформу и сборку, а
 детали остальных портов не меняет.
 
-1. **Размеры.** Если сервы нет в [build123d-src/servos](build123d-src/servos), добавьте её, там написано как.
+1. **Размеры.** Если сервы нет в [build123d-src/sizes](build123d-src/sizes), добавьте её, там написано как.
 2. **Строка в `PORTS`.** Например, для SG90:
    ```python
    "sg90": dict(horns=("sg90_double",), floor=1.4, inner=False, plate=20.5),
@@ -108,8 +112,7 @@ python docs/source/build.py           # инструкция и картинка
 | [build123d-src/params.py](build123d-src/params.py) | порты и все решения по печатным деталям: зазоры, толщины, расположение |
 | [build123d-src/pan_mount.py](build123d-src/pan_mount.py) | печатные детали и сборка |
 | [build123d-src/reference_parts.py](build123d-src/reference_parts.py) | макеты покупных деталей: камера, передатчик, серва, качалка, винты |
-| [build123d-src/devices.toml](build123d-src/devices.toml) | размеры камеры, передатчика и антенны, у каждого источник и разброс |
-| [build123d-src/servos](build123d-src/servos) | размеры серв, качалок и винтов, копии из 3d-design-skills |
+| [build123d-src/sizes](build123d-src/sizes) | размеры покупных деталей, у каждого источник и разброс. Копии из 3d-design-skills |
 | [docs/source](docs/source) | чем рисуется инструкция |
 
 ## Лицензия

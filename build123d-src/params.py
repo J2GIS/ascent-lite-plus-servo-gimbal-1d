@@ -1,6 +1,6 @@
 """Решения по поворотнику: какие устройства стоят и размеры печатных деталей, мм.
 
-Размеров самих устройств здесь нет: они в devices.toml и servos/ вместе с источником и разбросом.
+Размеров самих устройств здесь нет: они в папке sizes, это копии из базы 3d-design-skills, с источником и разбросом.
 """
 import sys
 
@@ -27,9 +27,9 @@ def check_port(args):
 
 # --- Что стоит в поворотнике ---
 CAM = device("camera.ascent_lite_plus")
-COAX = device("coax.stock_55")
+COAX = device("coax.ascent_lite_plus")
 VTX = device("vtx.ascent_lite_plus")
-ANT = device("antenna.stock")
+ANT = device("antenna.ascent_lite_plus")
 SRV = device(f"servo.{PORT}")
 HORNS = [device(f"horn.{name}") for name in PORTS[PORT]["horns"]]
 HORN = HORNS[0]   # у MG90D крестовая: короткий отрезок держит платформу от качания вперёд-назад
