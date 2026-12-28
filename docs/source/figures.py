@@ -23,7 +23,7 @@ COLORS = {
     "lead": ((.45, .25, .12), (.86, .12, .10), (.96, .60, .10)),                         # минус, плюс, сигнал
 }
 
-HORN = ["horn", "s_horn0", "s_horn1", "s_horn2", "s_horn3"]
+HORN = ["horn", "s_horn0", "s_horn1", "s_horn2"]
 YOKE = ["yoke", "s_yoke0", "s_yoke1"]
 VTX = ["vtx", "s_vtx0", "s_vtx1"]
 CAM = ["camera", "s_cam0", "s_cam1", "coax"]

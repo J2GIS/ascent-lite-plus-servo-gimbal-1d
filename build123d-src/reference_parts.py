@@ -92,7 +92,7 @@ def vtx():
     body -= Pos(0, h, p.VTX.usb_z) * Box(5.0, 3.0, 1.8)      # USB
     for i in range(4):                                       # площадки V G R T
         body -= Pos(h, 5.7 - i * 2.2, 1.0) * Box(2.0, 1.2, 2.0)
-    body -= Pos(h, -9.5, 5.0) * Rot(0, 90, 0) * Cylinder(0.6, 2.0)   # кнопка Link
+    body -= Pos(h, -4.7, 5.7) * Box(1.0, 2.4, 1.2)           # кнопка привязки Link
     for x in (-1, 1):
         for y in (-1, 1):
             body -= Pos(x * p.VTX.hole_pitch / 2, y * p.VTX.hole_pitch / 2, 0) * Cylinder(0.8, 4, align=MIN_Z)
@@ -169,12 +169,15 @@ class Arm:
         return Rot(0, 0, self.angle) * (body + Pos(last - w, 0) * Circle(w))
 
 
+REAR = 270                                                   # плечо крестовой, которое смотрит назад, к VTX
+
+
 def horn_arms(hrn):
     """Плечи двухплечей или крестовой качалки."""
     r = hrn.hub_d / 2
     if hasattr(hrn, "long_r"):
         side = [Arm(q, hrn.side_len / 2, hrn.side_w, hrn.side_w, r, hrn.side_hole1_r, hrn.side_hole_step, hrn.side_holes)
-                for q in (90, 270)]
+                for q in (90, REAR)]
         return [Arm(180, hrn.long_r, hrn.long_w_hub, hrn.w_tip, r, hrn.long_hole1_r, hrn.hole_step, hrn.long_holes),
                 Arm(0, hrn.short_r, hrn.short_w_hub, hrn.w_tip, r, hrn.short_hole1_r, hrn.hole_step, hrn.short_holes), *side]
     holes = [getattr(hrn, k, 0) for k in ("hole1_r", "hole_step", "holes")]         # у EMAX вместо отверстий прорезь
@@ -185,12 +188,12 @@ def horn_screws(hrn):
     """Винты качалки, закручиваются сверху: (плечо, расстояние от оси, длина).
 
     На концах длинных плеч, в последних отверстиях, M2x6: снизу он торчит на 2 мм, но башенка сервы туда не достаёт.
-    Ближе к оси, над башенкой, M2x4: у MG90D он кончается вровень с низом платформы. У крестовой это короткий отрезок,
-    у двухплечей третьи отверстия. Где над сервой тесно, порт обходится без них, см. PORTS.
+    Ближе к оси, над башенкой, M2x4: у MG90D он кончается вровень с низом платформы. У крестовой это переднее ушко, заднее
+    висит в окне для проводов. У двухплечей третьи отверстия. Где над сервой тесно, порт обходится без них, см. PORTS.
     """
     arms = horn_arms(hrn)
     if hasattr(hrn, "long_r"):
-        ends, inner = [(a, a.holes[-1], 6) for a in arms[:2]], [(a, a.holes[1], 4) for a in arms[2:]]
+        ends, inner = [(a, a.holes[-1], 6) for a in arms[:2]], [(a, a.holes[1], 4) for a in arms[2:] if a.angle != REAR]
     else:
         spot = lambda arm, i, slot: arm.holes[i] if arm.holes else slot             # у EMAX прорезь, место любое
         ends, inner = [(a, spot(a, -1, 12.2), 6) for a in arms], [(a, spot(a, 2, 8.3), 4) for a in arms]

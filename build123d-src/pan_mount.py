@@ -93,6 +93,8 @@ def grips(horn=p.HORN):
     """Рёбрышки паза: по два у каждого кончика, а у двухплечей ещё четыре вокруг втулки."""
     a, spots, arms = p.GRIP_D / 2, [], ref.horn_arms(horn)
     for i, arm in enumerate(arms):
+        if arm.angle == ref.REAR:                                     # это ушко крестовой висит в окне для проводов
+            continue
         r = arm.r_tip - p.GRIP_BACK
         y = arm.width(r) / 2 - (p.GRIP if i < 2 else p.GRIP / 2) + a
         spots += [Rot(0, 0, arm.angle) * Pos(r, s * y, 0) for s in (-1, 1)]
@@ -164,11 +166,12 @@ def platform(horn=p.HORN):
     corners = wall.edges().filter_by(Axis.Z).group_by(Axis.Y)[0]
     body += fillet(corners, 0.8)                                      # больше нельзя: рядом выборки под головки винтов
 
-    # окно в плите под VTX: провода питания уходят вниз, к рёбрам сзади. Крестовая заходит в него коротким отрезком,
-    # тогда разъём проходит сбоку, а сами провода ложатся в щель у стенки, прямо под площадками VTX
-    front, (w, y1) = -5.4, p.NOSE
-    window = Pos(0, (p.WALL_FRONT + front) / 2, 0) * extrude(RectangleRounded(p.WIRE_WINDOW, front - p.WALL_FRONT, 1.5), T)
-    body -= window - box(-w, w, y1, 0, 0, T) if hasattr(horn, "long_r") else window
+    # окно в плите под VTX: сквозь него проходят штекер и провода питания, а снизу достают до кнопки привязки. Заднее
+    # ушко крестовой качалки висит в окне, если мешает штекеру, его подрезают по краю
+    front, half, (x0, y1) = -5.4, p.WIRE_WINDOW / 2, p.LINK_NOTCH
+    window = Pos(0, (p.WALL_FRONT + front) / 2) * RectangleRounded(2 * half, front - p.WALL_FRONT, 1.5)
+    notch = Pos((x0 + half) / 2, y1 - 2.2) * RectangleRounded(half - x0, 4.4, 1.2)
+    body -= extrude(window + notch, T)
 
     # окна между рёбрами и по сторонам от них: охлаждение дна VTX. Верх боковых под 45 градусов, у среднего короткий мост
     (r0, r1), w, h = p.RIB_X, 9.6, 8.8
