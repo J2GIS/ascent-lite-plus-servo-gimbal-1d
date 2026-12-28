@@ -1,0 +1,10 @@
+* text=auto eol=lf
+# CAD-файлы храним байт в байт, без перевода концов строк
+*.step binary
+*.stp binary
+*.3mf binary
+*.m3d binary
+*.a3d binary
+*.png binary
+*.jpg binary
+*.pdf binary
