@@ -12,8 +12,11 @@
 |---|---|
 | [print](print) | детали для печати |
 | [docs](docs) | инструкция по сборке [assembly.pdf](docs/assembly.pdf): шаги с картинками, список винтов, проверки |
-| [cad](cad) | посмотреть в CAD: сборка целиком и макет камеры |
+| [assembly](assembly) | посмотреть в CAD: сборка целиком, вместе с макетами покупных деталей |
 | [build123d-src](build123d-src) | модель на Python и [build123d](https://github.com/build123d/build123d), из неё получаются все STEP |
+
+Первоисточник здесь размеры и код, а не STEP. По размерам из `build123d-src` скрипты строят макеты покупных деталей и
+печатные детали, а из них сборку. Поэтому STEP руками не правят: при следующей пересборке файл запишется заново.
 
 ## Что печатать
 
@@ -90,7 +93,7 @@ PETG, слой 0,2 мм, 3 стенки, заполнение 15 %, без по�
 
 ```
 pip install -r requirements.txt
-python build123d-src/pan_mount.py     # проверки, потом детали в print, сборка и макет камеры в cad
+python build123d-src/pan_mount.py     # проверки, потом детали в print и сборка в assembly
 python build123d-src/check_servo.py   # все сервы против готовых STEP, полминуты
 python build123d-src/horn_test.py     # пробники паза в print/test
 python docs/source/build.py           # инструкция и картинка для README, полминуты

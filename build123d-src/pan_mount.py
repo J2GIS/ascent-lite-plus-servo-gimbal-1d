@@ -1,6 +1,6 @@
 """Поворотник камеры (1 ось): основание, платформа с VTX, вилка камеры и сборка.
 
-Запуск: python pan_mount.py        - строит детали, проверяет их и выгружает STEP: детали в print, сборку в cad
+Запуск: python pan_mount.py        - строит детали, проверяет их и выгружает STEP: детали в print, сборку в assembly
         python pan_mount.py sg90   - то же для другого порта из PORTS в params.py. Файлы остальных портов не трогает
 Координаты сборки: ось поворота - Z через (0, 0), низ основания z = 0, камера смотрит в +Y.
 """
@@ -11,7 +11,7 @@ from build123d import (Align, Axis, Box, Color, Compound, Cone, Cylinder, Locati
 
 import params as p
 import reference_parts as ref
-from reference_parts import CAD, MIN_Z, PRINT, named, save, tag
+from reference_parts import ASSEMBLY, MIN_Z, PRINT, named, save, tag
 
 CORNER = (Align.MIN, Align.MIN, Align.MIN)
 CORNER_Z = (Align.CENTER, Align.MIN, Align.MIN)
@@ -380,8 +380,7 @@ def main(args):
     children = [named(s, s.label, s.color) for s in fixed.values()]
     for s in moving.values():
         children.append(named(up * s, s.label, s.color))
-    save(Compound(label=f"Pan_1D_assembly_{p.PORT}", children=children), CAD / f"pan_assembly_{p.PORT}.step")
-    save(Compound(label="ref_camera", children=[ref.camera()]), CAD / "ref_camera.step")
+    save(Compound(label=f"Pan_1D_assembly_{p.PORT}", children=children), ASSEMBLY / f"pan_assembly_{p.PORT}.step")
 
 
 if __name__ == "__main__":

@@ -1,8 +1,7 @@
 """Макеты покупных деталей: камера, VTX, коаксиал, антенна, серва, качалка, винты.
 
-Размеры берутся из devices.toml и servos/. Макет камеры отдельным файлом, cad/ref_camera.step, выгружает pan_mount.py.
-Макеты серв и качалок лежат в базе 3d-design-skills, папки skills/servos/<серва>/step, здесь они только для сборки и
-проверок.
+Размеры берутся из devices.toml и servos/. Отдельными файлами макеты лежат в базе 3d-design-skills, здесь они
+только для сборки и проверок.
 """
 import io
 import math
@@ -15,7 +14,7 @@ from build123d import (Align, Axis, Box, Circle, Color, Cylinder, Edge, Face, Pl
 import params as p
 
 ROOT = Path(__file__).resolve().parent.parent
-PRINT, CAD = ROOT / "print", ROOT / "cad"                  # что печатать; что смотреть: сборка и макет камеры
+PRINT, ASSEMBLY = ROOT / "print", ROOT / "assembly"         # что печатать; что смотреть в сборе
 TEST = PRINT / "test"                                       # пробники паза
 MIN_Y = (Align.CENTER, Align.MIN, Align.CENTER)
 MIN_Z = (Align.CENTER, Align.CENTER, Align.MIN)
