@@ -1,16 +1,18 @@
 """Пробники паза качалки: кусок платформы, паз в точности как на ней.
 
-Запуск: python horn_test.py - выгружает print/horn_test.step под двухплечую и print/horn_test_cross.step под крестовую.
+Запуск: python horn_test.py        - выгружает в print/test по пробнику на каждую качалку порта
+        python horn_test.py sg90   - то же для другого порта из PORTS в params.py
 Печатать как выгружено, пазом вверх. Качалка должна войти сверху с лёгким щелчком, не болтаться и не выступать,
 а винты M2 - попасть в отверстия.
 """
+import sys
+
 from build123d import Axis, Color, Cylinder, extrude, fillet
 
 import params as p
 import reference_parts as ref
-from devices import device
 from pan_mount import T, box, horn_seat
-from reference_parts import MIN_Z, PRINT, named, save
+from reference_parts import MIN_Z, TEST, named, save, tag
 
 WALL = 2.2                                                        # стенка вокруг паза
 
@@ -24,13 +26,14 @@ def horn_test(horn=p.HORN):
         x, y = horn.len / 2 + p.HORN_END + WALL, 6.5
         body = box(-x, x, -y, y, 0, height)
         body = fillet(body.edges().filter_by(Axis.Z), 2)
-    return named(body - horn_seat(horn), "Horn_test", Color(0.10, 0.60, 0.65))
+    return named(body - horn_seat(horn), f"Horn_test_{tag(horn)}", Color(0.10, 0.60, 0.65))
 
 
 if __name__ == "__main__":
-    for name, key in (("horn_test", p.HORN_ALT.key), ("horn_test_cross", p.HORN.key)):
-        part = horn_test(device(key))
-        assert part.is_valid and len(part.solids()) == 1, f"{name} должен быть одним телом"
-        save(part, PRINT / f"{name}.step")
+    p.check_port(sys.argv[1:])
+    for horn in p.HORNS:
+        part = horn_test(horn)
+        assert part.is_valid and len(part.solids()) == 1, f"{part.label} должен быть одним телом"
+        save(part, TEST / f"horn_{tag(horn)}.step")
         b = part.bounding_box().size
         print(f"  {b.X:.1f} x {b.Y:.1f} x {b.Z:.1f} мм, {part.volume * 1.27 / 1000:.1f} г")

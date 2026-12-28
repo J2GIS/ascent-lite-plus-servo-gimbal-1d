@@ -1,6 +1,6 @@
 """Собирает инструкцию целиком: детали из модели, картинки, PDF.
 
-Запуск: python build.py - около минуты. Результат: ../docs/assembly.pdf и ../docs/cover.png для README.
+Запуск: python build.py - около минуты. Результат на папку выше: assembly.pdf и cover.png для README.
 """
 import shutil
 import subprocess
@@ -21,4 +21,4 @@ if __name__ == "__main__":
     with ThreadPoolExecutor(6) as pool:
         list(pool.map(lambda name: run("figures.py", name), FIGURES))
     run("pages.py")
-    shutil.copy(OUT / "cover.png", HERE.parent / "docs" / "cover.png")
+    shutil.copy(OUT / "cover.png", HERE.parent / "cover.png")

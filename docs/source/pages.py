@@ -1,6 +1,7 @@
 """Страницы инструкции: текст, картинки и подписи к ним.
 
-Запуск: python pages.py - собирает ../docs/assembly.pdf из картинок в out. Всё целиком пересобирает build.py.
+Запуск: python pages.py - собирает ../assembly.pdf из картинок в out. Всё целиком пересобирает build.py.
+Текст написан под MG90D с крестовой качалкой, другие порты этими скриптами не описаны.
 """
 import json
 import math
@@ -12,7 +13,7 @@ from pathlib import Path
 import pymupdf as fz
 
 HERE = Path(__file__).resolve().parent
-OUT, PDF = HERE / "out", HERE.parent / "docs" / "assembly.pdf"
+OUT, PDF = HERE / "out", HERE.parent / "assembly.pdf"
 FONTS = Path(os.environ.get("GUIDE_FONTS", "C:/Windows/Fonts"))       # отсюда берутся segoeui.ttf и segoeuib.ttf
 
 INK, GRAY, TEAL, RED = (.12, .16, .20), (.40, .45, .50), (.05, .47, .52), (.72, .13, .11)
@@ -202,8 +203,9 @@ def supplies(doc):
     page = Page(doc)
     page.text(L, 66, "Что понадобится", 20)
     y = page.html(L, 80, R, """
-<p><b>Печать:</b> три детали из папки <b>print</b>: pan_platform, camera_yoke и pan_base. PETG, слой 0,2 мм, 3&nbsp;стенки,
-заполнение 15 %, поддержки не нужны. На Bambu Lab A1 все три вместе занимают 1&nbsp;час 7&nbsp;минут и 17&nbsp;г пластика.</p>
+<p><b>Печать:</b> три детали из папки <b>print</b>: pan_platform_mg90d_cross, camera_yoke и pan_base_rc_car. PETG, слой
+0,2 мм, 3&nbsp;стенки, заполнение 15 %, поддержки не нужны. На Bambu Lab A1 все три вместе занимают 1&nbsp;час
+7&nbsp;минут и 17&nbsp;г пластика.</p>
 <p><b>Из комплектов:</b> камера, передатчик, коаксиал и антенна Ascent Lite+, серва MG90D с чёрной крестовой качалкой.</p>
 <p><b>Инструмент:</b> сверло 2,1 или 2,2 мм, отвёртки под винты M2 и саморезы, кусачки, паяльник для проводов питания.</p>""")
     y = fasteners(page, y + 8)
@@ -396,6 +398,11 @@ Caddx, сверьте это по ходу сборки.</p>""") + 6
     page.text(L, HEIGHT - 40, f"Картинки построены по модели {date.today():%d.%m.%Y}", 8.5, REGULAR, GRAY)
 
 
+def look(doc):
+    """Как выглядят страницы, без нижней строки с датой."""
+    return [page.get_pixmap(dpi=100, clip=(0, 0, WIDTH, HEIGHT - 52)).digest for page in doc]
+
+
 def main():
     doc = fz.open()
     for draw in (cover, supplies, horn_steps, yoke_and_vtx_steps, wires_and_camera_steps, antenna_and_base_steps,
@@ -404,9 +411,12 @@ def main():
     doc.set_metadata({"title": "Ascent Lite+ Servo Gimbal 1D: инструкция по сборке", "author": "",
                       "subject": "Поворотник камеры Walksnail Ascent Lite+ на серве MG90D"})
     doc.subset_fonts()
-    PDF.parent.mkdir(exist_ok=True)
-    doc.save(PDF, garbage=4, deflate=True, deflate_images=True)
-    print(f"{PDF}: страниц {len(doc)}")
+    data = doc.tobytes(garbage=4, deflate=True, deflate_images=True)
+    if PDF.exists() and look(fz.open(PDF)) == look(fz.open(stream=data)):   # байты каждый раз другие, а страницы те же
+        print(f"{PDF.name}: без изменений")
+    else:
+        PDF.write_bytes(data)
+        print(f"{PDF.name}: записан, страниц {len(doc)}")
 
 
 if __name__ == "__main__":

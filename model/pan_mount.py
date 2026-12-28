@@ -1,17 +1,17 @@
 """Поворотник камеры (1 ось): основание, платформа с VTX, вилка камеры и сборка.
 
-Запуск: python pan_mount.py - строит детали, проверяет их и выгружает STEP: детали в print, сборку в cad.
+Запуск: python pan_mount.py        - строит детали, проверяет их и выгружает STEP: детали в print, сборку в cad
+        python pan_mount.py sg90   - то же для другого порта из PORTS в params.py. Файлы остальных портов не трогает
 Координаты сборки: ось поворота - Z через (0, 0), низ основания z = 0, камера смотрит в +Y.
 """
 import sys
-from math import cos, radians, sin
 
 from build123d import (Align, Axis, Box, Color, Compound, Cone, Cylinder, Location, Plane, Polygon, Pos,
                        RectangleRounded, Rot, SlotOverall, chamfer, extrude, fillet)
 
 import params as p
 import reference_parts as ref
-from reference_parts import CAD, MIN_Z, PRINT, named, save
+from reference_parts import CAD, MIN_Z, PRINT, named, save, tag
 
 CORNER = (Align.MIN, Align.MIN, Align.MIN)
 CORNER_Z = (Align.CENTER, Align.MIN, Align.MIN)
@@ -21,6 +21,7 @@ T = p.PLT_T
 CAM_Y = p.CAM_REAR_Y + p.CAM.hole_from_rear  # ось наклона камеры
 WALL_BACK = p.WALL_FRONT - p.WALL_T          # задняя грань стенки, отсюда закручивают винты VTX
 ANT_END = (p.RIB_X[1] - p.ANT_GROOVE + p.ANT.d / 2, p.ANT_Y, T + p.ANT_Z)      # нижний конец трубки антенны
+TIE_Y = p.SEAT_YC - p.SEAT_L / 2 - p.POST_T - 3.2                              # стяжка проводов на основании
 VTX_LOC = Location(Plane((0, p.WALL_FRONT, T + p.VTX_MID_Z), x_dir=(0, 0, -1), z_dir=(0, 1, 0)))   # дном к стенке
 
 
@@ -44,17 +45,32 @@ def platform_z(srv, horn, floor=p.FLOOR):
 
 # ---------------------------------------------------------------- печатные детали
 
-def base():
-    """Основание: плита с окном под серву, две стойки под уши и стенка. Серва вдвигается со стороны +X."""
+def rc_car_plate():
+    """Плита под машинку: четыре M3 к шасси, сзади прорези под стяжку проводов, канавка под неё снизу."""
+    plate = Pos(0, p.BASE_YC, 0) * Box(p.BASE_X, p.BASE_Y, p.BASE_T, align=MIN_Z)
+    plate = fillet(plate.edges().filter_by(Axis.Z), 4.5)
+    for x in (-1, 1):
+        for y in (-1, 1):
+            plate -= Pos(x * p.BASE_HOLES_X / 2, p.BASE_YC + y * p.BASE_HOLES_Y / 2, 0) * Cylinder(
+                p.M3_CLEAR / 2, p.BASE_T, align=MIN_Z)
+    for s in (-1, 1):
+        plate -= Pos(s * 4.0, TIE_Y, 0) * Box(1.8, 3.4, p.BASE_T, align=MIN_Z)
+    return plate - Pos(0, TIE_Y, 0) * Box(8.0 + 1.8, 3.4, 1.4, align=MIN_Z)
+
+
+# Новое устройство: своя функция плиты толщиной BASE_T, низ z = 0, и строка здесь. Держатель сервы у всех общий
+PLATES = {"rc_car": rc_car_plate}
+
+
+def base(plate="rc_car"):
+    """Основание: плита под устройство, на ней две стойки под уши и стенка. Серва вдвигается со стороны +X."""
     hw = p.POST_HALF_W
     y_in0, y_in1 = p.SEAT_YC - p.SEAT_L / 2, p.SEAT_YC + p.SEAT_L / 2
     x_wall = -p.SEAT_WALL_X
 
-    plate = Pos(0, p.BASE_YC, 0) * Box(p.BASE_X, p.BASE_Y, p.BASE_T, align=MIN_Z)
-    plate = fillet(plate.edges().filter_by(Axis.Z), 4.5)
     frame = box(x_wall - p.SIDE_WALL_T, hw, y_in0 - p.POST_T, y_in1 + p.POST_T, 0, p.SEAT_Z)
     frame = fillet(frame.edges().filter_by(Axis.Z), 1.5)
-    body = plate + frame
+    body = PLATES[plate]() + frame
     body -= box(x_wall, hw + 1, y_in0, y_in1, p.BASE_T, p.SEAT_Z + 1)
     body -= box(x_wall, -x_wall, y_in0, y_in1, -1, p.BASE_T + 1)      # окно: серва может уйти до z = 0
 
@@ -70,16 +86,7 @@ def base():
         y = p.SEAT_YC + s * p.SEAT_SCREWS / 2
         oval = SlotOverall(p.M2_TAP + p.SEAT_SCREWS_ADJ, p.M2_TAP)
         body -= Pos(0, y, p.SEAT_Z - 7.5) * extrude(Rot(0, 0, 90) * oval, 8.5)
-    for x in (-1, 1):
-        for y in (-1, 1):
-            body -= Pos(x * p.BASE_HOLES_X / 2, p.BASE_YC + y * p.BASE_HOLES_Y / 2, 0) * Cylinder(
-                p.M3_CLEAR / 2, p.BASE_T, align=MIN_Z)
-
-    y_tie = y_in0 - p.POST_T - 3.2                                    # стяжка для проводов, канавка снизу
-    for s in (-1, 1):
-        body -= Pos(s * 4.0, y_tie, 0) * Box(1.8, 3.4, p.BASE_T, align=MIN_Z)
-    body -= Pos(0, y_tie, 0) * Box(8.0 + 1.8, 3.4, 1.4, align=MIN_Z)
-    return named(body, "Pan_base", ORANGE)
+    return named(body, f"Pan_base_{plate}", ORANGE)
 
 
 def grips(horn=p.HORN):
@@ -112,7 +119,7 @@ def horn_seat(horn=p.HORN):
     for arm, x, _ in ref.horn_screws(horn):
         at = Rot(0, 0, arm.angle) * Pos(x, 0, 0)
         cut += at * extrude(SlotOverall(2 * a + p.HORN_SCREW_ADJ, 2 * a), p.FLOOR + 0.5)
-        cut += at * Pos(0, 0, T - p.GRIP_Z) * Cylinder(p.HORN_HEAD_D / 2, 2, align=MIN_Z)
+        cut += at * Pos(0, 0, p.FLOOR + horn.t - 0.4) * Cylinder(p.HORN_HEAD_D / 2, T, align=MIN_Z)
     for post in grips(horn):
         cut -= post
     return cut
@@ -123,6 +130,11 @@ def horn_clash(horn_part, plate, horn=p.HORN):
     for post in grips(horn):
         plate = plate - post
     return volume(horn_part, plate)
+
+
+def horn_reach(horn):
+    """Докуда от оси доходит паз под длинные плечи."""
+    return max(arm.tip for arm in ref.horn_arms(horn) if arm.angle % 180 == 0) + p.HORN_END
 
 
 def vtx_holes():
@@ -185,7 +197,7 @@ def platform(horn=p.HORN):
     for s in (-1, 1):                                                 # пазы вилки
         body -= Pos(s * p.YOKE_SCREW_X, p.YOKE_SLOT_Y, 0) * extrude(
             Rot(0, 0, 90) * SlotOverall(p.YOKE_SLOT[1], p.YOKE_SLOT[0]), T)
-    return named(body, "Pan_platform", TEAL)
+    return named(body, f"Pan_platform_{tag(horn)}", TEAL)
 
 
 def tenon(grip=True):
@@ -304,9 +316,12 @@ def volume(a, b):
         s.volume for item in c for s in item.solids())
 
 
-def main():
+def main(args):
+    p.check_port(args)
     fixed, moving = static(), rotating()
-    parts = {"pan_base": fixed["base"], "pan_platform": moving["platform"], "camera_yoke": yoke()}
+    bases = [fixed["base"]] + [base(name) for name in list(PLATES)[1:]]
+    platforms = [moving["platform"]] + [platform(horn) for horn in p.HORNS[1:]]
+    parts = {part.label.lower(): part for part in (*bases, *platforms, yoke())}
     ok = True
     for name, part in parts.items():
         good = part.is_valid and len(part.solids()) == 1
@@ -314,9 +329,19 @@ def main():
         print(f"{name}: {'ок' if good else 'ОШИБКА'}, {part.volume / 1000:.1f} см3, "
               f"{part.volume * 1.27 / 1000:.1f} г при 100 % PETG")
 
-    back = heads_at_back(parts["pan_platform"])
-    ok &= back
-    print("головки винтов VTX:", "на спинке стенки, спереди она гладкая" if back else "ОШИБКА, выборки не с той стороны")
+    for horn, part in zip(p.HORNS, platforms):
+        errors = []
+        if not heads_at_back(part):
+            errors.append("выборки под головки винтов VTX не с той стороны, нужны на спинке стенки")
+        if horn_reach(horn) + p.HORN_WALL > p.PLT_X:
+            errors.append(f"качалка длиннее плиты: паз доходит до {horn_reach(horn):.1f} мм, нужно plate не меньше "
+                          f"{horn_reach(horn) + p.HORN_WALL:.1f}")
+        if horn.t > p.CHANNEL_D:
+            errors.append(f"качалка торчит из паза: плечо {horn.t} мм, паз {p.CHANNEL_D:.1f}, уменьшите floor")
+        if (v := horn_clash(Pos(0, 0, p.FLOOR + horn.t) * ref.horn(horn), part, horn)) > 0.05:
+            errors.append(f"качалка не входит в паз, пересечение {v:.2f} мм3")
+        ok &= not errors
+        print(f"{part.label.lower()}:", "; ".join(errors) or "качалка входит, головки винтов VTX сзади, спереди стенка гладкая")
 
     _, r, need, length = coax()
     print(f"коаксиал: по раскладке нужно {need:.1f} мм из {p.COAX.free_l:.1f}, радиус изгиба {r:.1f} мм")
@@ -329,38 +354,35 @@ def main():
     keys = [k for k in moving if not k.startswith("s_")]
     for i, a in enumerate(keys):
         for b in keys[i + 1:]:
-            if (a, b) == ("platform", "horn"):
-                v = horn_clash(moving[b], moving[a])
-            elif (a, b) == ("platform", "yoke"):                      # рёбрышки шипов сминаются, их не считаем
+            if (a, b) == ("platform", "horn"):                        # уже проверено выше
+                continue
+            if (a, b) == ("platform", "yoke"):                        # рёбрышки шипов сминаются, их не считаем
                 v = volume(moving[a], Pos(0, CAM_Y, T) * yoke(grip=False))
             else:
                 v = volume(moving[a], moving[b])
             if v > 0.05:
                 ok = False
                 print(f"ПЕРЕСЕЧЕНИЕ {a} и {b}: {v:.2f} мм3")
-    for a, b in (("base", "servo"), ("base", "cable")):
-        v = volume(fixed[a], fixed[b])
-        if v > 0.05:
-            ok = False
-            print(f"ПЕРЕСЕЧЕНИЕ {a} и {b}: {v:.2f} мм3")
+    for stand in bases:
+        for name in ("servo", "cable"):
+            if (v := volume(stand, fixed[name])) > 0.05:
+                ok = False
+                print(f"ПЕРЕСЕЧЕНИЕ {stand.label.lower()} и {name}: {v:.2f} мм3")
 
     if not ok:
         sys.exit("Есть ошибки, STEP не выгружены")
 
-    save(parts["pan_base"], PRINT / "pan_base.step")
-    save(parts["pan_platform"], PRINT / "pan_platform.step")
-    alt = platform(p.HORN_ALT)                                        # та же платформа под двухплечую
-    assert alt.is_valid and len(alt.solids()) == 1, "платформа под двухплечую не одно тело"
-    save(alt, PRINT / "pan_platform_double.step")
-    flat = Pos(0, 0, p.YOKE_BACK) * Rot(90, 0, 0) * parts["camera_yoke"]      # на спинку, как печатать
-    save(named(flat, "Camera_yoke", GREEN), PRINT / "camera_yoke.step")
+    parts["camera_yoke"] = named(Pos(0, 0, p.YOKE_BACK) * Rot(90, 0, 0) * parts["camera_yoke"], "Camera_yoke", GREEN)
+    for name, part in parts.items():                                  # вилка печатается на спинке, поэтому повёрнута
+        save(part, PRINT / f"{name}.step")
 
     up = Pos(0, shaft_y(p.SRV), platform_z(p.SRV, p.HORN))
     children = [named(s, s.label, s.color) for s in fixed.values()]
     for s in moving.values():
         children.append(named(up * s, s.label, s.color))
-    save(Compound(label="Pan_1D_assembly", children=children), CAD / "pan_assembly.step")
+    save(Compound(label=f"Pan_1D_assembly_{p.PORT}", children=children), CAD / f"pan_assembly_{p.PORT}.step")
+    save(Compound(label="ref_camera", children=[ref.camera()]), CAD / "ref_camera.step")
 
 
 if __name__ == "__main__":
-    main()
+    main(sys.argv[1:])

@@ -12,7 +12,7 @@ from build123d import (Align, Axis, Box, Circle, Cylinder, Edge, Face, Plane, Po
 
 HERE = Path(__file__).resolve().parent
 OUT = HERE / "out"
-sys.path.insert(0, str(HERE.parent / "model"))
+sys.path.insert(0, str(HERE.parent.parent / "model"))
 
 import pan_mount as m  # noqa: E402
 import params as p  # noqa: E402
@@ -27,7 +27,6 @@ MIDDLE = (Align.CENTER,) * 3
 
 Y_SLOT, Y_BACK = m.WALL_BACK - 1.6, m.WALL_BACK - p.RIB_D         # прорези под стяжки в рёбрах и задний край рёбер
 Y_TIE = Y_BACK + 3.1                                              # стяжка проводов под рёбрами
-Y_TIE_BASE = p.SEAT_YC - p.SEAT_L / 2 - p.POST_T - 3.2            # стяжка на основании
 
 
 def horn_with_holes():
@@ -70,8 +69,8 @@ def ties():
         parts[f"tie_ant{i}"] = UP * Pos(0, 0, T + z + 0.35) * band
     parts["tie_wire"] = UP * (loop(0, Y_TIE, -1.45, 1.85, 10.3)
                               + Pos(7.3, Y_TIE, -1.6) * Box(3.4, 3.9, 4.4, align=m.MIN_Z))
-    parts["tie_base"] = (loop(0, Y_TIE_BASE, 1.2, p.BASE_T + 1.5, 7.0)
-                         + Pos(0, Y_TIE_BASE, p.BASE_T + 2.6) * Box(4.4, 3.9, 2.6, align=m.MIN_Z))
+    parts["tie_base"] = (loop(0, m.TIE_Y, 1.2, p.BASE_T + 1.5, 7.0)
+                         + Pos(0, m.TIE_Y, p.BASE_T + 2.6) * Box(4.4, 3.9, 2.6, align=m.MIN_Z))
     return parts
 
 
@@ -93,8 +92,8 @@ def power_wires():
                 (0.3 * x + 0.7 * u, -14.2, -0.72), (u, Y_TIE, -0.72)]
         free = [(u, Y_TIE - 5, -1.4), (u, Y_TIE - 11, -5.5), (u, Y_TIE - 15, -13)]
         tied = [(u, Y_TIE - 5, -1.6), (u, Y_TIE - 12.5, -5.5), (u, Y_TIE - 16, -13), (u, Y_TIE - 12, -21),
-                (u, Y_TIE - 4, -25.5), (u, Y_TIE_BASE + 1.9, floor + 3.6), (u, Y_TIE_BASE - 0.4, floor + 0.75),
-                (u, Y_TIE_BASE - 6, floor + 0.75), (u, Y_TIE_BASE - 13, floor + 0.75)]
+                (u, Y_TIE - 4, -25.5), (u, m.TIE_Y + 1.9, floor + 3.6), (u, m.TIE_Y - 0.4, floor + 0.75),
+                (u, m.TIE_Y - 6, floor + 0.75), (u, m.TIE_Y - 13, floor + 0.75)]
         parts[f"wire_free{i}"] = UP * wire(head + free)
         parts[f"wire_tied{i}"] = UP * wire(head + tied)
     return parts
@@ -120,7 +119,7 @@ def anchors():
         "vtx_z": T + p.VTX_MID_Z, "hp": p.VTX.hole_pitch / 2, "wall_back": m.WALL_BACK,
         "cam_y": m.CAM_Y, "tilt_z": p.TILT_Z, "ant": m.ANT_END, "tie": Y_TIE,
         "slot_x": p.YOKE_SCREW_X, "slot_y": p.YOKE_SLOT_Y,
-        "tie_base": Y_TIE_BASE, "lead": p.SEAT_YC - p.SRV.body_l / 2 - 2.9,      # эти два в координатах основания
+        "tie_base": m.TIE_Y, "lead": p.SEAT_YC - p.SRV.body_l / 2 - 2.9,      # эти два в координатах основания
     }
 
 

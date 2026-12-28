@@ -1,27 +1,33 @@
 """Макеты покупных деталей: камера, VTX, коаксиал, антенна, серва, качалка, винты.
 
-Размеры берутся из devices.toml и servos/.
-Запуск: python reference_parts.py - выгружает макет камеры в cad/ref_camera.step. Макеты серв и качалок лежат в базе
-3d-design-skills, папки skills/servos/<серва>/step, здесь они строятся только для сборки и проверок.
+Размеры берутся из devices.toml и servos/. Макет камеры отдельным файлом, cad/ref_camera.step, выгружает pan_mount.py.
+Макеты серв и качалок лежат в базе 3d-design-skills, папки skills/servos/<серва>/step, здесь они только для сборки и
+проверок.
 """
 import io
 import math
 import re
 from pathlib import Path
 
-from build123d import (Align, Axis, Box, Circle, Color, Compound, Cylinder, Edge, Face, Plane,
+from build123d import (Align, Axis, Box, Circle, Color, Cylinder, Edge, Face, Plane,
                        Polygon, Pos, Rot, Solid, Vector, Wire, export_step, extrude, fillet)
 
 import params as p
 
 ROOT = Path(__file__).resolve().parent.parent
 PRINT, CAD = ROOT / "print", ROOT / "cad"                  # что печатать; что смотреть: сборка и макет камеры
+TEST = PRINT / "test"                                       # пробники паза
 MIN_Y = (Align.CENTER, Align.MIN, Align.CENTER)
 MIN_Z = (Align.CENTER, Align.CENTER, Align.MIN)
 MAX_Z = (Align.CENTER, Align.CENTER, Align.MAX)
 
 DARK, GREY, METAL, BLACK, WHITE = (Color(0.20, 0.20, 0.22), Color(0.45, 0.46, 0.48), Color(0.75, 0.75, 0.78),
                                    Color(0.08, 0.08, 0.08), Color(0.95, 0.95, 0.92))
+
+
+def tag(item):
+    """Короткое имя устройства для файлов и подписей: horn.mg90d_cross -> mg90d_cross."""
+    return item.key.split(".")[1]
 
 
 def named(shape, label, color):
@@ -31,8 +37,10 @@ def named(shape, label, color):
 
 
 def content(data):
-    """Содержимое STEP без даты в шапке и без порядка в разделе цветов: он при каждой записи другой."""
-    data = re.sub(rb"FILE_NAME\(.*?\);", b"", data, count=1, flags=re.S)
+    """Содержимое STEP без того, что меняется само: даты, сквозных номеров вставленных деталей и порядка цветов."""
+    data = re.sub(rb"\s+", b"", data)
+    data = re.sub(rb"FILE_NAME\(.*?\);", b"", data, count=1)
+    data = re.sub(rb"NEXT_ASSEMBLY_USAGE_OCCURRENCE\('\d+'", b"", data)
     shapes, _, colors = data.partition(b"MECHANICAL_DESIGN_GEOMETRIC_PRESENTATION")
     return shapes, sorted(re.findall(rb"COLOUR\w*\([^;#]*\)", colors))
 
@@ -178,14 +186,16 @@ def horn_screws(hrn):
     """Винты качалки, закручиваются сверху: (плечо, расстояние от оси, длина).
 
     На концах длинных плеч, в последних отверстиях, M2x6: снизу он торчит на 2 мм, но башенка сервы туда не достаёт.
-    Ближе к оси, над башенкой, M2x4: он кончается вровень с низом платформы. У крестовой это короткий отрезок,
-    у двухплечей третьи отверстия.
+    Ближе к оси, над башенкой, M2x4: у MG90D он кончается вровень с низом платформы. У крестовой это короткий отрезок,
+    у двухплечей третьи отверстия. Где над сервой тесно, порт обходится без них, см. PORTS.
     """
     arms = horn_arms(hrn)
     if hasattr(hrn, "long_r"):
-        return [(a, a.holes[-1], 6) for a in arms[:2]] + [(a, a.holes[1], 4) for a in arms[2:]]
-    spot = lambda arm, i, slot: arm.holes[i] if arm.holes else slot                 # у EMAX прорезь, место любое
-    return [(a, spot(a, -1, 12.2), 6) for a in arms] + [(a, spot(a, 2, 8.3), 4) for a in arms]
+        ends, inner = [(a, a.holes[-1], 6) for a in arms[:2]], [(a, a.holes[1], 4) for a in arms[2:]]
+    else:
+        spot = lambda arm, i, slot: arm.holes[i] if arm.holes else slot             # у EMAX прорезь, место любое
+        ends, inner = [(a, spot(a, -1, 12.2), 6) for a in arms], [(a, spot(a, 2, 8.3), 4) for a in arms]
+    return ends + inner if p.INNER_SCREWS else ends
 
 
 def horn(hrn=p.HORN, bore=p.SRV.spline_d):
@@ -248,10 +258,3 @@ def tube(pts, d, label, color, step=4):
     ring = Wire.make_circle(d / 2, Plane(origin=pts[0], z_dir=pts[1] - pts[0]))
     return named(Solid.sweep(Face(ring), path), label, color), path.length
 
-
-def main():
-    save(Compound(label="ref_camera", children=[camera()]), CAD / "ref_camera.step")
-
-
-if __name__ == "__main__":
-    main()
