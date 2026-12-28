@@ -1,8 +1,8 @@
 # Размеры серв, качалок и винтов
 
-Это копии файлов `skills/servos/<серва>/sizes.toml` из базы [3d-design-skills](https://github.com/J2GIS/3d-design-skills).
-Здесь их не правят: новые замеры вносят в базу, а сюда берут командой `python model/devices.py --update ПАПКА`, где ПАПКА
-это локальная копия базы.
+Это копии файлов `skills/servos/<серва>/sizes.toml` из базы
+[3d-design-skills](https://github.com/J2GIS/3d-design-skills). Здесь их не правят: новые замеры вносят в базу, а сюда
+берут командой `python build123d-src/devices.py --update ПАПКА`, где ПАПКА это локальная копия базы.
 
 - Что значит строка размера и откуда бывают числа, написано в начале [devices.toml](../devices.toml).
 - `SKILL.md`, `research.md` и `scripts`, которые упоминаются в комментариях, лежат в базе.

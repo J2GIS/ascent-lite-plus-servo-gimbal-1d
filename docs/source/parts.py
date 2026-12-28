@@ -12,7 +12,7 @@ from build123d import (Align, Axis, Box, Circle, Cylinder, Edge, Face, Plane, Po
 
 HERE = Path(__file__).resolve().parent
 OUT = HERE / "out"
-sys.path.insert(0, str(HERE.parent.parent / "model"))
+sys.path.insert(0, str(HERE.parent.parent / "build123d-src"))
 
 import pan_mount as m  # noqa: E402
 import params as p  # noqa: E402

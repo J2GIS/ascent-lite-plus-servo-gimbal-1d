@@ -13,7 +13,7 @@
 | [print](print) | детали для печати |
 | [docs](docs) | инструкция по сборке [assembly.pdf](docs/assembly.pdf): шаги с картинками, список винтов, проверки |
 | [cad](cad) | посмотреть в CAD: сборка целиком и макет камеры |
-| [model](model) | модель на Python, из неё получаются все STEP |
+| [build123d-src](build123d-src) | модель на Python и [build123d](https://github.com/build123d/build123d), из неё получаются все STEP |
 
 ## Что печатать
 
@@ -51,18 +51,19 @@ PETG, слой 0,2 мм, 3 стенки, заполнение 15 %, без по�
 | SG90 | подходит | порта нет |
 | EMAX ES08MA | подходит | порта нет |
 
-На живой детали проверена только MG90D, остальное по размерам из [3d-design-skills](https://github.com/J2GIS/3d-design-skills).
+На живой детали проверена только MG90D, остальное по размерам из
+[3d-design-skills](https://github.com/J2GIS/3d-design-skills).
 
-Порт это строка в `PORTS` в [model/params.py](model/params.py). Он добавляет свою платформу и сборку, а детали остальных
-портов не меняет.
+Порт это строка в `PORTS` в [build123d-src/params.py](build123d-src/params.py). Он добавляет свою платформу и сборку, а
+детали остальных портов не меняет.
 
-1. **Размеры.** Если сервы нет в [model/servos](model/servos), добавьте её, там написано как.
+1. **Размеры.** Если сервы нет в [build123d-src/servos](build123d-src/servos), добавьте её, там написано как.
 2. **Строка в `PORTS`.** Например, для SG90:
    ```python
    "sg90": dict(horns=("sg90_double",), floor=1.4, inner=False, plate=20.5),
    ```
-3. **Сборка и проверка:** `python model/pan_mount.py sg90`, потом `python model/check_servo.py servo.sg90`.
-4. **Пробник паза:** `python model/horn_test.py sg90`. Его печатают раньше платформы.
+3. **Сборка и проверка:** `python build123d-src/pan_mount.py sg90`, потом `python build123d-src/check_servo.py servo.sg90`.
+4. **Пробник паза:** `python build123d-src/horn_test.py sg90`. Его печатают раньше платформы.
 
 Если что-то не сходится, скрипты пишут, что именно:
 
@@ -79,8 +80,9 @@ PETG, слой 0,2 мм, 3 стенки, заполнение 15 %, без по�
 ## Другие устройства
 
 Основание состоит из плиты под устройство и держателя сервы, он у всех общий. Плита пока одна, под машинку
-[esp32-rc-car](https://github.com/J2GIS/esp32-rc-car). Новому устройству в [model/pan_mount.py](model/pan_mount.py) нужны
-своя функция плиты и строка в `PLATES`: появится `pan_base_<имя>.step`, а платформа и вилка останутся прежними.
+[esp32-rc-car](https://github.com/J2GIS/esp32-rc-car). Новому устройству в
+[build123d-src/pan_mount.py](build123d-src/pan_mount.py) нужны своя функция плиты и строка в `PLATES`: появится
+`pan_base_<имя>.step`, а платформа и вилка останутся прежними.
 
 ## Как пересобрать
 
@@ -88,10 +90,10 @@ PETG, слой 0,2 мм, 3 стенки, заполнение 15 %, без по�
 
 ```
 pip install -r requirements.txt
-python model/pan_mount.py         # проверки, потом детали в print, сборка и макет камеры в cad
-python model/check_servo.py       # все сервы против готовых STEP, полминуты
-python model/horn_test.py         # пробники паза в print/test
-python docs/source/build.py       # инструкция и картинка для README, полминуты
+python build123d-src/pan_mount.py     # проверки, потом детали в print, сборка и макет камеры в cad
+python build123d-src/check_servo.py   # все сервы против готовых STEP, полминуты
+python build123d-src/horn_test.py     # пробники паза в print/test
+python docs/source/build.py           # инструкция и картинка для README, полминуты
 ```
 
 Файл перезаписывается, только если деталь изменилась, поэтому по `git status` видно, что печатать заново. Инструкция
@@ -100,11 +102,11 @@ python docs/source/build.py       # инструкция и картинка д�
 
 | Файл | Что внутри |
 |---|---|
-| [model/params.py](model/params.py) | порты и все решения по печатным деталям: зазоры, толщины, расположение |
-| [model/pan_mount.py](model/pan_mount.py) | печатные детали и сборка |
-| [model/reference_parts.py](model/reference_parts.py) | макеты покупных деталей: камера, передатчик, серва, качалка, винты |
-| [model/devices.toml](model/devices.toml) | размеры камеры, передатчика и антенны, у каждого источник и разброс |
-| [model/servos](model/servos) | размеры серв, качалок и винтов, копии из 3d-design-skills |
+| [build123d-src/params.py](build123d-src/params.py) | порты и все решения по печатным деталям: зазоры, толщины, расположение |
+| [build123d-src/pan_mount.py](build123d-src/pan_mount.py) | печатные детали и сборка |
+| [build123d-src/reference_parts.py](build123d-src/reference_parts.py) | макеты покупных деталей: камера, передатчик, серва, качалка, винты |
+| [build123d-src/devices.toml](build123d-src/devices.toml) | размеры камеры, передатчика и антенны, у каждого источник и разброс |
+| [build123d-src/servos](build123d-src/servos) | размеры серв, качалок и винтов, копии из 3d-design-skills |
 | [docs/source](docs/source) | чем рисуется инструкция |
 
 ## Лицензия
