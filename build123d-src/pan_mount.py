@@ -1,6 +1,6 @@
 """Поворотник камеры (1 ось): основание, платформа с VTX, вилка камеры и сборки.
 
-Запуск: python pan_mount.py        - строит детали, проверяет их и выгружает STEP: детали в print, сборку в assembly
+Запуск: python pan_mount.py        - строит детали, проверяет их и выгружает: детали в print, сборки в assembly
         python pan_mount.py sg90   - то же для другого порта из PORTS в params.py. Файлы остальных портов не трогает
 Координаты сборки: ось поворота - Z через (0, 0), низ основания z = 0, камера смотрит в +Y.
 
@@ -18,7 +18,7 @@ from build123d import (Align, Axis, Box, Circle, Color, Compound, Cone, Cylinder
 
 import params as p
 import reference_parts as ref
-from reference_parts import ASSEMBLY, MIN_Z, PRINT, named, save, tag
+from reference_parts import ASSEMBLY, MIN_Z, PRINT, named, save, save_print, tag
 
 CORNER = (Align.MIN, Align.MIN, Align.MIN)
 MIDDLE = (Align.CENTER, Align.CENTER, Align.CENTER)
@@ -179,7 +179,7 @@ def vtx_holes():
 
 def vtx_errors(plate):
     """Прикрутят ли VTX его штатные винты, если вести их сзади. Меряет готовую деталь."""
-    (length, head), h, errors = p.VTX_SCREW, p.VTX.side / 2, []
+    length, head, h, errors = p.VTX_SCREW.len, p.VTX_SCREW.head_d, p.VTX.side / 2, []
     ring = Cylinder(head / 2, 40, align=MIN_Z) - Cylinder(p.M2_CLEAR / 2, 40, align=MIN_Z)       # опора головки и место за ней
     for x, z in vtx_holes():
         deep = 40 * volume(plate, Pos(x, p.VTX_Y, z) * Rot(90, 0, 0) * ring) / ring.volume       # от дна VTX назад
@@ -394,7 +394,7 @@ def power_wires(way):
 
 
 def screw_m2(length, use, head=3.8):
-    return ref.screw(2.0, length, head, 1.4, f"Screw_M2x{length}_{use}")
+    return ref.screw(2.0, length, head, 1.4, f"Screw_M2x{length:g}_{use}")
 
 
 def turntable(horn=p.HORN, bore=p.SRV.spline_d, plate=None, floor=p.FLOOR):
@@ -422,7 +422,7 @@ def rotating(way="side", plate=None):
         "coax": coax(way)[0],
     } | antenna(way)[0] | power_wires(way)
     for i, (x, z) in enumerate(VTX_SCREWS[way]):
-        parts[f"s_vtx{i}"] = Pos(x * HP, SEAT, MID + z * HP) * Rot(90, 0, 0) * screw_m2(p.VTX_SCREW[0], "VTX", p.VTX_SCREW[1])
+        parts[f"s_vtx{i}"] = Pos(x * HP, SEAT, MID + z * HP) * Rot(90, 0, 0) * screw_m2(p.VTX_SCREW.len, "VTX", p.VTX_SCREW.head_d)
     for i, s in enumerate((-1, 1)):
         at = Pos(s * (p.CAM.w / 2 + p.YOKE_GAP + p.YOKE_ARM_LEFT), CAM_Y, T + p.TILT_Z)
         parts[f"s_cam{i}"] = at * Rot(0, s * 90, 0) * screw_m2(4, "camera")
@@ -505,11 +505,11 @@ def main(args):
             print(f"ПЕРЕСЕЧЕНИЕ {stand.label.lower()}, {a} и {b}: {v:.2f} мм3")
 
     if not ok:
-        sys.exit("Есть ошибки, STEP не выгружены")
+        sys.exit("Есть ошибки, файлы не выгружены")
 
     parts["camera_yoke"] = named(Pos(0, 0, p.YOKE_BACK) * Rot(90, 0, 0) * parts["camera_yoke"], "Camera_yoke", GREEN)
     for name, part in parts.items():                                  # вилка печатается на спинке, поэтому повёрнута
-        save(part, PRINT / f"{name}.step")
+        save_print(part, PRINT / f"{name}.step")
 
     up = Pos(0, shaft_y(p.SRV), platform_z(p.SRV, p.HORN))
     for way, moving in layouts.items():

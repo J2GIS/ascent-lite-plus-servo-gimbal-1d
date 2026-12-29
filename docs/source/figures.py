@@ -4,6 +4,7 @@
 попадают точно в деталь. Все сразу рисует build.py.
 """
 import json
+import math
 import pickle
 import sys
 from pathlib import Path
@@ -47,9 +48,21 @@ def old(*groups):
     return [(name, (0, 0, 0), False) for group in groups for name in group]
 
 
+def in_a_row(direction, step, *angles):
+    """Поворотник несколько раз в ряд на картинке, у каждого своё положение сервы в градусах."""
+    x, y = -direction[1], direction[0]                                # вправо по картинке
+    k = step / math.hypot(x, y)
+    items = []
+    for i, angle in enumerate(angles):
+        at = (i - (len(angles) - 1) / 2) * k
+        items += new(TOP + WIRES, x * at, y * at, 0, angle) + new(STAND, x * at, y * at, 0)
+    return items
+
+
 # имя: (детали, направление на камеру, размер картинки)
 FIGURES = {
     "cover": (new(TOP) + new(STAND) + new(LONG) + new(["tie_base"]), (95, 120, 72), (1600, 1330)),
+    "pan": (in_a_row((70, 130, 62), 78, -45, 0, 45), (70, 130, 62), (1600, 800)),
     "s1": (new(["horn"]), (0, 0, 1), (1600, 760)),
     "s2": (new(["platform"]) + new(["horn"], 0, 0, 14) + new(HORN[1:], 0, 0, 27), (-48, 92, 92), (1600, 1120)),
     "s3": (old(["platform"], HORN) + new(["yoke"], 0, 0, 15) + new(["s_yoke0", "s_yoke1"], 0, 0, -15),
@@ -78,13 +91,22 @@ def color(name):
     return COLORS[max((k for k in COLORS if name.startswith(k)), key=len)]
 
 
-def frame(name, items, meshes, u, v, size):
+def place(points, move, axis_y):
+    """Сдвинуть деталь, а если в move есть четвёртое число, сначала повернуть её на столько градусов вокруг вала сервы."""
+    if len(move) == 4:
+        c, s = math.cos(math.radians(move[3])), math.sin(math.radians(move[3]))
+        x, y = points[:, 0], points[:, 1] - axis_y
+        points = np.c_[c * x - s * y, s * x + c * y + axis_y, points[:, 2]]
+    return points + np.array(move[:3], np.float32)
+
+
+def frame(name, items, meshes, u, v, size, axis_y):
     """Середина и половина высоты кадра в мм, чтобы детали заняли картинку с полем 6 %."""
     points = []
     for part, shift, _ in items:
         if name in FOCUS and not part.startswith(FOCUS[name]):
             continue
-        pts = meshes[part][0] + np.array(shift)
+        pts = place(meshes[part][0], shift, axis_y)
         points.append(np.c_[pts @ u, pts @ v])
     points = np.vstack(points)
     (x0, y0), (x1, y1) = points.min(0), points.max(0)
@@ -94,20 +116,20 @@ def frame(name, items, meshes, u, v, size):
 
 def draw(name):
     with open(OUT / "parts.pkl", "rb") as f:
-        meshes, _ = pickle.load(f)
+        meshes, at = pickle.load(f)
     items, direction, size = FIGURES[name]
     w = np.array(direction, float) / np.linalg.norm(direction)    # на камеру; u вправо, v вверх по картинке
     up = np.array((0, 1, 0) if abs(w[2]) > 0.99 else (0, 0, 1), float)
     u = np.cross(up, w)
     u /= np.linalg.norm(u)
     v = np.cross(w, u)
-    focus, half = frame(name, items, meshes, u, v, size)
+    focus, half = frame(name, items, meshes, u, v, size, at["y0"])
 
     plot = pv.Plotter(off_screen=True, window_size=size)
     plot.set_background("white")
     for part, shift, fresh in items:
         points, faces = meshes[part]
-        body = pv.PolyData(points + np.array(shift, np.float32), np.hstack([np.full((len(faces), 1), 3, np.int32), faces]))
+        body = pv.PolyData(place(points, shift, at["y0"]), np.hstack([np.full((len(faces), 1), 3, np.int32), faces]))
         c = np.array(color(part))
         plot.add_mesh(body, color=tuple(c if fresh else c * 0.34 + 0.66), ambient=0.36, specular=0.08, smooth_shading=False)
     plot.camera_position = [tuple(focus + w * 400), tuple(focus), tuple(up)]

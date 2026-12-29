@@ -1,19 +1,26 @@
 """Страницы инструкции: текст, картинки и подписи к ним.
 
-Запуск: python pages.py - собирает ../assembly.pdf из картинок в out. Всё целиком пересобирает build.py.
-Текст написан под MG90D с крестовой качалкой, другие порты этими скриптами не описаны.
+Запуск: python pages.py en - собирает ../assembly_en.pdf из картинок в out, без en русскую ../assembly_ru.pdf. Всё целиком
+пересобирает build.py. Текст написан под MG90D с крестовой качалкой, другие порты этими скриптами не описаны.
+Перевод лежит в english.py. Русский текст там служит ключом: поправил его здесь - поправь и там, иначе сборка остановится.
 """
 import json
 import math
 import os
 import pickle
+import re
+import sys
 from datetime import date
 from pathlib import Path
 
 import pymupdf as fz
 
+from english import ENGLISH
+
 HERE = Path(__file__).resolve().parent
-OUT, PDF = HERE / "out", HERE.parent / "assembly.pdf"
+LANG = "en" if "en" in sys.argv else "ru"
+DATE = {"ru": "%d.%m.%Y", "en": "%Y-%m-%d"}[LANG]
+OUT, PDF = HERE / "out", HERE.parent / f"assembly_{LANG}.pdf"
 FONTS = Path(os.environ.get("GUIDE_FONTS", "C:/Windows/Fonts"))       # отсюда берутся segoeui.ttf и segoeuib.ttf
 
 INK, GRAY, TEAL, RED = (.12, .16, .20), (.40, .45, .50), (.05, .47, .52), (.72, .13, .11)
@@ -34,6 +41,20 @@ b {font-weight: bold;}
 with open(OUT / "parts.pkl", "rb") as _f:
     AT = pickle.load(_f)[1]
 T, HP, VTX_Z, ROD_X, ANT_Y = AT["T"], AT["hp"], AT["vtx_z"], AT["rod_x"], AT["ant_y"]
+
+
+USED = set()                                                          # какие строки перевода пригодились
+
+
+def tr(s):
+    """Строка на языке инструкции."""
+    key = " ".join(s.split())
+    if LANG == "ru" or not re.search("[а-яё]", key, re.I):
+        return s
+    if key not in ENGLISH:
+        sys.exit(f"нет перевода в english.py: {key}")
+    USED.add(key)
+    return ENGLISH[key]
 
 
 def U(x, y, z):
@@ -58,12 +79,14 @@ class Page:
             self.sheet.draw_line((L, 37), (R, 37), color=(.85, .88, .90), width=.6)
 
     def text(self, x, y, s, size=9.5, font=BOLD, color=INK, center=False):
+        s = tr(s)
         if center:
             x -= font.text_length(s, size) / 2
         name = "bold" if font is BOLD else "regular"
         self.sheet.insert_text((x, y), s, fontsize=size, fontname=name, fontfile=str(FILES[name]), color=color)
 
     def html(self, x0, y, x1, s, height=400):
+        s = re.sub("<p>(.*?)</p>", lambda paragraph: f"<p>{tr(paragraph[1])}</p>", s, flags=re.S)
         spare, scale = self.sheet.insert_htmlbox(fz.Rect(x0, y, x1, y + height), s, css=CSS, archive=self.archive, scale_low=1)
         assert spare >= 0 and scale == 1, f"не поместилось: {s[:60]}"
         return y + height - spare
@@ -118,7 +141,7 @@ class Figure:
     def label(self, s, x, y, *targets, color=INK, size=9.5):
         """Подпись и линии от неё к местам на детали."""
         px, py = self.rect.x0 + x * self.rect.width, self.rect.y0 + y * self.rect.height
-        rows = s.split("\n")
+        rows = tr(s).split("\n")
         w = max(BOLD.text_length(row, size) for row in rows)
         box = fz.Rect(px - w / 2 - 4, py - size - 1, px + w / 2 + 4, py + (len(rows) - 1) * size * 1.25 + 4)
         for target in targets:
@@ -168,7 +191,7 @@ def cover(doc):
         if i < 9:
             page.text(cx + 8, cy, str(i + 1), 11, BOLD, TEAL, center=True)
         page.text(cx + 22, cy, title, 11, REGULAR)
-        page.text(cx + (190 if i < 5 else 245), cy, f"стр. {number}", 9.5, REGULAR, GRAY)
+        page.text(cx + (190 if i < 5 else 245), cy, f"{tr('стр.')} {number}", 9.5, REGULAR, GRAY)
 
 
 def fasteners(page, y):
@@ -189,7 +212,7 @@ def fasteners(page, y):
         fill = TEAL if i == 0 else (.955, .97, .975) if i % 2 == 0 else None
         if fill:
             page.sheet.draw_rect(fz.Rect(L, y, R, y + height), color=None, fill=fill)
-        for j, (x, cell) in enumerate(zip(columns, row)):
+        for j, (x, cell) in enumerate(zip(columns, map(tr, row))):
             if i == 0:
                 page.text(x, y + 15.5, cell, 10.5, BOLD, WHITE)
             elif "<b>" in cell:
@@ -430,7 +453,7 @@ def variants(doc):
 передатчиком, теми же двумя винтами, только длиннее: <b>M2×12</b> для толщины 6&nbsp;мм, <b>M2×14</b> с шайбами для 7&nbsp;мм.</p>
 <p>Дуть он должен <b>вперёд</b>, на дно передатчика. Питание своё, обычно 5&nbsp;В.</p>
 <p>Размеры взяты с чертежа, с живым вентилятором ещё не проверяли.</p>""")
-    page.text(L, HEIGHT - 40, f"Картинки построены по модели {date.today():%d.%m.%Y}", 8.5, REGULAR, GRAY)
+    page.text(L, HEIGHT - 40, f"{tr('Картинки построены по модели')} {date.today():{DATE}}", 8.5, REGULAR, GRAY)
 
 
 def look(doc):
@@ -443,8 +466,10 @@ def main():
     for draw in (cover, supplies, horn_steps, yoke_and_vtx_steps, camera_and_antenna_steps, base_and_top_steps, final_step,
                  variants):
         draw(doc)
-    doc.set_metadata({"title": "Ascent Lite+ Servo Gimbal 1D: инструкция по сборке", "author": "",
-                      "subject": "Поворотник камеры Walksnail Ascent Lite+ на серве MG90D"})
+    doc.set_metadata({"title": tr("Ascent Lite+ Servo Gimbal 1D: инструкция по сборке"), "author": "",
+                      "subject": tr("Поворотник камеры Walksnail Ascent Lite+ на серве MG90D")})
+    if LANG == "en" and (extra := set(ENGLISH) - USED):
+        sys.exit("лишнее в english.py: " + " | ".join(sorted(extra)))
     doc.subset_fonts()
     data = doc.tobytes(garbage=4, deflate=True, deflate_images=True)
     if PDF.exists() and look(fz.open(PDF)) == look(fz.open(stream=data)):   # байты каждый раз другие, а страницы те же

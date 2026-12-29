@@ -9,7 +9,7 @@ import re
 from pathlib import Path
 
 from build123d import (Align, Axis, Box, Circle, Color, Cylinder, Edge, Face, Plane,
-                       Polygon, Pos, Rot, Solid, Vector, Wire, export_step, extrude, fillet)
+                       Polygon, Pos, Rot, Solid, Vector, Wire, export_step, export_stl, extrude, fillet)
 
 import params as p
 
@@ -47,7 +47,8 @@ def content(data):
 
 
 def save(shape, path):
-    """Записать STEP. Если деталь не изменилась, файл остаётся прежним: сразу видно, что печатать заново не надо."""
+    """Записать STEP. Если деталь не изменилась, файл остаётся прежним: сразу видно, что печатать заново не надо.
+    Возвращает, записан ли он."""
     fresh = io.BytesIO()
     export_step(shape, fresh)
     path.parent.mkdir(exist_ok=True)
@@ -55,6 +56,16 @@ def save(shape, path):
     if not same:
         path.write_bytes(fresh.getvalue())
     print(f"{path.name}: {'без изменений' if same else 'записан'}")
+    return not same
+
+
+def save_print(shape, path):
+    """Деталь на печать: STEP, а рядом в папке stl та же деталь сеткой. Её открывает любой слайсер, и GitHub показывает
+    объёмной прямо на странице. Сетка меняется только вместе со STEP."""
+    stl = path.parent / "stl" / f"{path.stem}.stl"
+    if save(shape, path) or not stl.exists():
+        stl.parent.mkdir(exist_ok=True)
+        export_stl(shape, stl, tolerance=0.01, angular_tolerance=0.1)
 
 
 def cyl_y(d, y0, y1):
@@ -94,7 +105,7 @@ def vtx():
     body -= Pos(0, h, p.VTX.usb_z) * Box(5.0, 3.0, 1.8)      # USB
     for i in range(4):                                       # площадки V G R T
         body -= Pos(h, 5.7 - i * 2.2, 1.0) * Box(2.0, 1.2, 2.0)
-    body -= Pos(h, -4.7, 5.7) * Box(1.0, 2.4, 1.2)           # кнопка привязки Link
+    body -= Pos(h, p.VTX.link_y - h, p.VTX.link_z) * Box(1.0, 2.4, 1.2)   # выемка кнопки привязки Link
     for x in (-1, 1):
         for y in (-1, 1):
             body -= Pos(x * p.VTX.hole_pitch / 2, y * p.VTX.hole_pitch / 2, 0) * Cylinder(0.8, 4, align=MIN_Z)
@@ -107,8 +118,9 @@ def vtx():
 
 
 def link_button():
-    """Кнопка привязки VTX, в координатах vtx(). Место снято с картинки в инструкции Caddx, верно примерно до 1 мм."""
-    return named(Pos(p.VTX.side / 2 - 0.2, -4.7, 5.7) * Box(0.9, 2.3, 1.1), "Link_button", YELLOW)
+    """Кнопка привязки VTX, клавиша в выемке, в координатах vtx(). Размер клавиши условный."""
+    h = p.VTX.side / 2
+    return named(Pos(h - 0.2, p.VTX.link_y - h, p.VTX.link_z) * Box(0.9, 2.3, 1.1), "Link_button", YELLOW)
 
 
 def antenna():

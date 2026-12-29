@@ -12,7 +12,7 @@ from build123d import Axis, Color, Cylinder, extrude, fillet
 import params as p
 import reference_parts as ref
 from pan_mount import T, box, horn_seat
-from reference_parts import MIN_Z, TEST, named, save, tag
+from reference_parts import MIN_Z, TEST, named, save_print, tag
 
 WALL = 2.2                                                        # стенка вокруг паза
 
@@ -35,6 +35,6 @@ if __name__ == "__main__":
     for horn in p.HORNS:
         part = horn_test(horn)
         assert part.is_valid and len(part.solids()) == 1, f"{part.label} должен быть одним телом"
-        save(part, TEST / f"horn_{tag(horn)}.step")
+        save_print(part, TEST / f"horn_{tag(horn)}.step")
         b = part.bounding_box().size
         print(f"  {b.X:.1f} x {b.Y:.1f} x {b.Z:.1f} мм, {part.volume * 1.27 / 1000:.1f} г")
