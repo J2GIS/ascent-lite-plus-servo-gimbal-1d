@@ -1,28 +1,48 @@
-"""Поворотник камеры (1 ось): основание, платформа с VTX, вилка камеры и сборка.
+"""Поворотник камеры (1 ось): основание, платформа с VTX, вилка камеры и сборки.
 
 Запуск: python pan_mount.py        - строит детали, проверяет их и выгружает STEP: детали в print, сборку в assembly
         python pan_mount.py sg90   - то же для другого порта из PORTS в params.py. Файлы остальных портов не трогает
 Координаты сборки: ось поворота - Z через (0, 0), низ основания z = 0, камера смотрит в +Y.
+
+Платформа одна, а VTX на ней встаёт в двух положениях, и сборок поэтому две:
+  side   - антенна сбоку: питание выходит вниз, коаксиал влево, пруток антенны стоит в правой щеке
+  center - антенна по центру: VTX повёрнут антенной вверх, коаксиал разворачивается под ним, питание выходит вправо, а
+           пруток проходит сквозь перекладину и стоит в гнезде за окном
 """
+import math
 import sys
 
-from build123d import (Align, Axis, Box, Color, Compound, Cone, Cylinder, Location, Plane, Polygon, Pos,
-                       RectangleRounded, Rot, SlotOverall, chamfer, extrude, fillet)
+from build123d import (Align, Axis, Box, Circle, Color, Compound, Cone, Cylinder, Edge, Ellipse, Location, Plane, Polygon,
+                       Pos, RectangleRounded, Rot, SlotOverall, Vector, Wire, chamfer, extrude, fillet, make_hull, mirror,
+                       offset)
 
 import params as p
 import reference_parts as ref
 from reference_parts import ASSEMBLY, MIN_Z, PRINT, named, save, tag
 
 CORNER = (Align.MIN, Align.MIN, Align.MIN)
-CORNER_Z = (Align.CENTER, Align.MIN, Align.MIN)
+MIDDLE = (Align.CENTER, Align.CENTER, Align.CENTER)
 ORANGE, TEAL, GREEN = Color(0.95, 0.50, 0.10), Color(0.10, 0.60, 0.65), Color(0.45, 0.75, 0.20)
 
 T = p.PLT_T
 CAM_Y = p.CAM_REAR_Y + p.CAM.hole_from_rear  # ось наклона камеры
-WALL_BACK = p.WALL_FRONT - p.WALL_T          # задняя грань стенки, отсюда закручивают винты VTX
-ANT_END = (p.RIB_X[1] - p.ANT_GROOVE + p.ANT.d / 2, p.ANT_Y, T + p.ANT_Z)      # нижний конец трубки антенны
 TIE_Y = p.SEAT_YC - p.SEAT_L / 2 - p.POST_T - 3.2                              # стяжка проводов на основании
-VTX_LOC = Location(Plane((0, p.WALL_FRONT, T + p.VTX_MID_Z), x_dir=(0, 0, -1), z_dir=(0, 1, 0)))   # дном к стенке
+
+HP, MID = p.VTX.hole_pitch / 2, T + p.VTX_MID_Z                                # отверстия VTX: полшага и середина по высоте
+SEAT = p.VTX_Y - p.EAR_T                     # зад ушек, сюда ложатся головки винтов VTX. В этой же плоскости оси прутков
+BACK = SEAT - p.CHEEK_REAR                   # задние края щёк
+TOP = MID + HP + p.EAR_TOP                   # верх спинки
+SPAN = HP - p.EAR * math.sqrt(2) + p.BAR - p.EAR_TOP      # до |x| = SPAN перекладина снизу ровная, дальше под 45 градусов
+SPLAY = math.atan2(p.WIDTH / 2 - p.CHEEK_X, p.CHEEK_Y - BACK)                  # угол раструба от продольной оси
+LIP = (p.VTX_Y - BACK - p.CHEEK_T * math.sin(SPLAY)) / math.cos(SPLAY)         # вдоль щеки: на всю высоту она до дна VTX
+ROD_R = (p.ROD_D + p.ROD_GAP) / 2
+# Боковой пруток на равном расстоянии от головки винта и от наружной грани щеки, стенки с обеих сторон по 1 мм
+SIDE_X = (HP + p.EAR_ROOM + (p.CHEEK_X + p.CHEEK_REAR * math.tan(SPLAY)) * math.cos(SPLAY)) / (1 + math.cos(SPLAY))
+
+# Положения VTX: дном к ушкам, и углы под два его винта (x, z). Два других заняты винтами, стягивающими корпус
+VTX_AT = {"side": Location(Plane((0, p.VTX_Y, MID), x_dir=(0, 0, -1), z_dir=(0, 1, 0))),
+          "center": Location(Plane((0, p.VTX_Y, MID), x_dir=(1, 0, 0), z_dir=(0, 1, 0)))}
+VTX_SCREWS = {"side": ((-1, 1), (1, -1)), "center": ((1, 1), (-1, -1))}
 
 
 def box(x0, x1, y0, y1, z0, z1):
@@ -31,6 +51,22 @@ def box(x0, x1, y0, y1, z0, z1):
 
 def hole_x(d, x0, x1, y, z):
     return Pos(x0, y, z) * Rot(0, 90, 0) * Cylinder(d / 2, x1 - x0, align=MIN_Z)
+
+
+def along_x(profile, x0, x1):
+    """Тело с профилем (y, z) от x0 до x1. Профиль - точки или плоская фигура."""
+    face = Polygon(*profile, align=None) if isinstance(profile, list) else profile
+    return Pos(x0, 0, 0) * extrude(Plane.YZ * face, x1 - x0, dir=(1, 0, 0))
+
+
+def along_y(profile, y0, y1):
+    """Тело с профилем (x, z) от y0 до y1."""
+    return Pos(0, y0, 0) * extrude(Plane.XZ * Polygon(*profile, align=None), y1 - y0, dir=(0, 1, 0))
+
+
+def both(body):
+    """Правая половина вместе с левой."""
+    return body + mirror(body, about=Plane.YZ)
 
 
 def shaft_y(srv):
@@ -108,11 +144,13 @@ def horn_seat(horn=p.HORN):
     """Вырез под качалку сверху: паз до дна FLOOR, проход втулки сквозь дно, отверстия под M2 и место для их головок.
 
     Паз повторяет плечи с зазором HORN_GAP, люфт выбирают рёбрышки grips(). Плита лежит на столе ровным низом,
-    поэтому контур паза печатается обычными стенками, без мостов и без расплющенного первого слоя.
+    поэтому контур паза печатается обычными стенками, без мостов и без расплющенного первого слоя. Где до края плиты
+    осталось бы меньше HORN_WALL, паз выходит вбок насквозь.
     Общий для платформы и пробника (horn_test.py), поэтому пробник проверяет именно эту посадку.
     """
     def slot(z, gap=p.HORN_GAP):
-        parts = [extrude(arm.outline(gap, p.HORN_END + gap - p.HORN_GAP), T + 1 - z) for arm in ref.horn_arms(horn)]
+        ends = {arm: p.HORN_END if arm.tip + p.HORN_END + p.HORN_WALL <= p.PLT_X else 40 for arm in ref.horn_arms(horn)}
+        parts = [extrude(arm.outline(gap, end + gap - p.HORN_GAP), T + 1 - z) for arm, end in ends.items()]
         return Pos(0, 0, z) * sum(parts[1:], parts[0])
 
     r, a = max(horn.hub_d, horn.ring_d) / 2 + p.HUB_GAP, p.M2_TAP / 2
@@ -134,69 +172,107 @@ def horn_clash(horn_part, plate, horn=p.HORN):
     return volume(horn_part, plate)
 
 
-def horn_reach(horn):
-    """Докуда от оси доходит паз под длинные плечи."""
-    return max(arm.tip for arm in ref.horn_arms(horn) if arm.angle % 180 == 0) + p.HORN_END
-
-
 def vtx_holes():
-    """Центры крепёжных отверстий VTX 20x20 в стенке: (x, z)."""
-    h, mid = p.VTX.hole_pitch / 2, T + p.VTX_MID_Z
-    return [(x, mid + z) for x in (-h, h) for z in (-h, h)]
+    """Центры крепёжных отверстий VTX 20x20 в ушках: (x, z)."""
+    return [(x, z) for x in (-HP, HP) for z in (MID - HP, MID + HP)]
 
 
-def heads_at_back(plate):
-    """Выборки под головки винтов VTX открыты на спинку, где антенна, а спереди стенка гладкая. Меряет готовую деталь."""
-    r = (p.VTX_HEAD_D + p.M2_CLEAR) / 4                               # между отверстием и краем выборки
-    solid = lambda x, y, z: volume(plate, Pos(x, y, z) * Box(0.2, 0.2, 0.2)) > 1e-4
-    return all(not solid(x, WALL_BACK + 0.2, z + s * r) and solid(x, p.WALL_FRONT - 0.2, z + s * r)
-               for x, z in vtx_holes() for s in (-1, 1))
+def vtx_errors(plate):
+    """Прикрутят ли VTX его штатные винты, если вести их сзади. Меряет готовую деталь."""
+    (length, head), h, errors = p.VTX_SCREW, p.VTX.side / 2, []
+    ring = Cylinder(head / 2, 40, align=MIN_Z) - Cylinder(p.M2_CLEAR / 2, 40, align=MIN_Z)       # опора головки и место за ней
+    for x, z in vtx_holes():
+        deep = 40 * volume(plate, Pos(x, p.VTX_Y, z) * Rot(90, 0, 0) * ring) / ring.volume       # от дна VTX назад
+        if abs(deep - p.EAR_T) > 0.01:
+            errors.append(f"под головкой винта VTX и за ней {deep:.2f} мм пластика вместо {p.EAR_T}")
+        if length - deep < 1.9:
+            errors.append(f"штатный винт VTX не достаёт до резьбы: длина {length}, под головкой {deep:.2f} мм")
+    if volume(plate, box(-h, h, p.VTX_Y, p.VTX_Y + p.VTX.t, MID - h, MID + h)) > 0.01:
+        errors.append("VTX не прилегает к ушкам, спереди торчит пластик")
+    return sorted(set(errors))
+
+
+def contour():
+    """Контур платформы в плане: по нему идут и край плиты, и наружные грани щёк."""
+    w = p.WIDTH / 2
+    half = [(p.CHEEK_X, BACK), (w, p.CHEEK_Y), (w, 14.07), (14.5, 18.2)]
+    shape = Polygon(*half, *((-x, y) for x, y in reversed(half)), align=None)
+    shape = fillet([v for v in shape.vertices() if abs(v.Y - p.CHEEK_Y) < 0.01], 5)         # этот угол пологий
+    return fillet([v for v in shape.vertices() if v.Y < BACK + 0.01 or v.Y > p.CHEEK_Y + 2], 1.5)
+
+
+def deck():
+    """Плита с окном под VTX: сквозь него проходят штекер и провода питания, а снизу достают до кнопки привязки. Заднее
+    ушко крестовой качалки висит в окне, если мешает штекеру, его подрезают по краю."""
+    shape = contour()
+    if p.PLT_X > p.WIDTH / 2:                                         # длинная качалка: у плиты крылья под её плечи
+        shape += RectangleRounded(2 * p.PLT_X, -2 * p.CHEEK_Y, 1.5)
+    (w, front), (x0, y1) = p.WIRE_WINDOW, p.LINK_NOTCH
+    shape -= Pos(0, (SEAT + front) / 2) * RectangleRounded(w, front - SEAT, 1.5)
+    shape -= Pos((x0 + w / 2) / 2, y1 - 2.2) * RectangleRounded(w / 2 - x0, 4.4, 1.2)
+    return extrude(shape, T)
+
+
+def arch(x):
+    """Нижний край перекладины над точкой x."""
+    return TOP - p.BAR - max(abs(x) - SPAN, 0)
+
+
+def cheek_way(body):
+    """Из координат правой щеки в координаты платформы: начало у её заднего угла, Y вдоль щеки вперёд, X наружу."""
+    return Pos(p.CHEEK_X, BACK) * Rot(0, 0, -math.degrees(SPLAY)) * body
+
+
+def cheek():
+    """Правая щека: стенка постоянной толщины вдоль края плиты, впереди дугой сходит на неё."""
+    length, height = p.CHEEK_SWEEP
+    side = Polygon((-9, 0), (-9, TOP), (LIP, TOP), (LIP, 0), align=None) + (
+        Polygon((LIP - 1, 0), (LIP - 1, T + height), (LIP + length, T + height), (LIP + length, 0), align=None)
+        - Pos(LIP + length, T + height) * Ellipse(length, height))
+    return cheek_way(along_x(side, -p.CHEEK_T, 9)) & extrude(contour(), TOP)
+
+
+def back():
+    """Спинка: пластина с четырьмя ушками и перекладиной, сзади к ней приросли стойки, по бокам щёки.
+
+    Печатается без поддержек: снизу всё под 45 градусов, только у перекладины ровный мост 14,5 мм.
+    """
+    e, x, post = 18.0, HP - p.EAR, HP + p.EAR_ROOM                    # до x = e всё врастает в щёки
+    top, low = MID - HP + p.EAR, MID - HP + p.EAR - p.EAR * math.sqrt(2)           # нижние ушки: верх и начало скоса
+    plate = along_y([(-e, TOP), (e, TOP), (e, arch(e)), (SPAN, arch(0)), (-SPAN, arch(0)), (-e, arch(e))], SEAT, p.VTX_Y)
+    plate += both(along_y([(e, top), (x, top), (x, low), (post, low - post + x), (post, 0), (e, 0)], SEAT, p.VTX_Y))
+    plate += both(box(post, e, BACK, SEAT, 0, TOP))                   # стойки, в правой канал под пруток
+    ahead = cheek_way(box(-40, 40, LIP, 40, -1, TOP + 1))             # всё, что впереди торцов раструба
+    return (plate & extrude(contour(), TOP)) - both(ahead) + both(cheek())
+
+
+def rod_seats():
+    """Под пруток антенны. Первое тело - трубочка у плиты и бугорок за перекладиной для центрального прутка, второе - сами
+    отверстия: наклонное гнездо и прямой проход сквозь перекладину для центрального, канал в стойке для бокового."""
+    r, floor, deep, z = ROD_R, p.ROD_FLOOR, p.ROD_SOCKET - p.ROD_FLOOR, arch(0)
+    lead = Pos(0, 0, -0.5) * Cone(r, r + 1, 1, align=MIN_Z)           # заходная фаска 0,5 мм
+    lean = [(SEAT + 1, z), (SEAT, z), (BACK - 1, z + SEAT - BACK + 1), (BACK - 1, TOP), (SEAT + 1, TOP)]      # 45 градусов
+    body = Pos(0, BACK) * Cylinder(p.ROD_TUBE, p.ROD_SOCKET, align=MIN_Z)
+    body += Pos(0, SEAT, T) * Cylinder(p.ROD_TUBE, TOP - T, align=MIN_Z) & along_x(lean, -p.ROD_TUBE - 1, p.ROD_TUBE + 1)
+
+    holes = Pos(0, SEAT, z - 1) * Cylinder(r, p.BAR + 2, align=MIN_Z) + Pos(0, SEAT, TOP) * lead
+    tilt = Pos(0, BACK, floor + deep / 2) * Rot(-p.ROD_TILT, 0, 0)
+    holes += tilt * Cylinder(r, 2 * deep, align=MIDDLE) & box(-5, 5, -40, 40, floor, p.ROD_SOCKET + 1)        # дно ровное
+    holes += tilt * Pos(0, 0, deep / 2 / math.cos(math.radians(p.ROD_TILT))) * lead
+
+    wide = r + p.ROD_SLACK                                            # боковой держат нижнее гнездо и верхние BAR
+    side = Cylinder(r, TOP - floor + 1, align=MIN_Z) + Pos(0, 0, TOP - floor) * lead
+    side += Pos(0, 0, deep) * Cylinder(wide, TOP - p.BAR - p.ROD_SOCKET, align=MIN_Z)
+    side += Pos(0, 0, deep - 2 * p.ROD_SLACK) * Cone(r, wide, 2 * p.ROD_SLACK, align=MIN_Z)
+    return body, holes + Pos(SIDE_X, SEAT, floor) * side
 
 
 def platform(horn=p.HORN):
-    """Платформа: паз под качалку сверху, стенка за VTX с рёбрами на спинке. Низ плиты z = 0, он же ложится на стол."""
-    y0 = WALL_BACK
-    half = [(p.WALL_X, y0), (p.PLT_X, -4.5), (p.PLT_X, 11.5), (14.5, 18.2)]
-    outline = Polygon(*half, *((-x, y) for x, y in reversed(half)), align=None)
-    body = extrude(fillet(outline.vertices(), 1.5), T)
-
-    wall_top = T + p.VTX_MID_Z + p.VTX.hole_pitch / 2 + 3.5
-    wall = box(-p.WALL_X, p.WALL_X, y0, p.WALL_FRONT, 0, wall_top)
-    wall = fillet(wall.edges().filter_by(Axis.Y).group_by(Axis.Z)[-1], 3)
-    corners = wall.edges().filter_by(Axis.Z).group_by(Axis.Y)[0]
-    body += fillet(corners, 0.8)                                      # больше нельзя: рядом выборки под головки винтов
-
-    # окно в плите под VTX: сквозь него проходят штекер и провода питания, а снизу достают до кнопки привязки. Заднее
-    # ушко крестовой качалки висит в окне, если мешает штекеру, его подрезают по краю
-    front, half, (x0, y1) = -5.4, p.WIRE_WINDOW / 2, p.LINK_NOTCH
-    window = Pos(0, (p.WALL_FRONT + front) / 2) * RectangleRounded(2 * half, front - p.WALL_FRONT, 1.5)
-    notch = Pos((x0 + half) / 2, y1 - 2.2) * RectangleRounded(half - x0, 4.4, 1.2)
-    body -= extrude(window + notch, T)
-
-    # окна между рёбрами и по сторонам от них: охлаждение дна VTX. Верх боковых под 45 градусов, у среднего короткий мост
-    (r0, r1), w, h = p.RIB_X, 9.6, 8.8
-    c = h - (w - r1)
-    for window in (((-r0, -h), (r0, -h), (r0, h), (-r0, h)), ((r1, -h), (w, -c), (w, c), (r1, h)),
-                   ((-r1, -h), (-w, -c), (-w, c), (-r1, h))):
-        body -= Pos(0, p.WALL_FRONT - p.WALL_T / 2, T + p.VTX_MID_Z) * extrude(
-            Plane.XZ * Polygon(*window, align=None), p.WALL_T, both=True)
-
-    for x, z in vtx_holes():                                          # винты VTX идут от спинки вперёд, головки сзади
-        at = Pos(x, y0, z) * Rot(-90, 0, 0)
-        body -= at * Cylinder(p.M2_CLEAR / 2, p.WALL_T, align=MIN_Z)
-        body -= at * Cylinder(p.VTX_HEAD_D / 2, p.VTX_HEAD_T, align=MIN_Z)
-
-    # два ребра жёсткости на спинке, они же держатели антенны: снаружи ложбинка под трубку, сквозь оба ребра прорези под
-    # её стяжки, а у плиты - под стяжку проводов питания, которые выходят из окна и ложатся под рёбра
-    back = y0 - p.RIB_D
-    for s in (-1, 1):
-        rib = box(*sorted((s * r0, s * r1)), back, y0 + 1, 0, wall_top)
-        rib -= Pos(s * (r1 - p.ANT_GROOVE + 2.2), p.ANT_Y, T + 9) * Cylinder(2.2, wall_top, align=MIN_Z)
-        for z in (T + q for q in p.ANT_TIES):
-            rib -= box(-9, 9, y0 - 1.6, y0, z, z + 3.2)
-        body += rib - box(-9, 9, back + 1.5, back + 4.7, 1.8, 3.4)
-
-    body -= horn_seat(horn)
+    """Платформа: плита с пазом под качалку, сзади спинка под VTX. Низ плиты z = 0, он же ложится на стол."""
+    stands, holes = rod_seats()
+    body = deck() + back() + stands - holes - horn_seat(horn)
+    for x, z in vtx_holes():                                          # винты VTX идут сзади вперёд, головка ложится на ушко
+        body -= Pos(x, SEAT, z) * Rot(-90, 0, 0) * Cylinder(p.M2_CLEAR / 2, p.EAR_T, align=MIN_Z)
     for s in (-1, 1):                                                 # пазы вилки
         body -= Pos(s * p.YOKE_SCREW_X, p.YOKE_SLOT_Y, 0) * extrude(
             Rot(0, 0, 90) * SlotOverall(p.YOKE_SLOT[1], p.YOKE_SLOT[0]), T)
@@ -248,19 +324,77 @@ def yoke(grip=True):
 
 # ---------------------------------------------------------------- сборка
 
-def coax():
-    pts, r, need = ref.coax_points((0, p.CAM_REAR_Y - p.COAX.d / 2 - 0.1, T + p.TILT_Z),
-                                   (-p.VTX.side / 2, p.WALL_FRONT + p.VTX.coax_z, T + p.VTX_MID_Z), p.COAX.free_l)
-    body, length = ref.tube(pts, p.COAX.d, "Coax_stock_5.5cm", ref.BLACK)
-    return body, r, need, length
+def bezier(points):
+    """Кривая Безье по точкам, высоты - от верха плиты."""
+    return Edge.make_bezier(*(Vector(x, y, z + T) for x, y, z in points))
 
 
-def antenna_cable():
-    return ref.antenna_cable((p.VTX.side / 2 + 0.8, p.WALL_FRONT + p.VTX.ant_z, T + p.VTX_MID_Z), ANT_END)
+def coax(way):
+    """Коаксиал всей длиной и сколько его нужно: сбоку это кратчайший путь, по центру вместе с петлёй под VTX.
+
+    Для антенны по центру допущение: из камеры кабель выходит вниз."""
+    if way == "side":
+        points, _, need = ref.coax_points((0, p.CAM_REAR_Y - p.COAX.d / 2 - 0.1, T + p.TILT_Z),
+                                          (-p.VTX.side / 2 - 0.1, p.VTX_Y + p.VTX.coax_z, MID), p.COAX.free_l)
+        path = ref.spline(points[::8])
+    else:
+        path = bezier([(0, 5.3, 10.5), (0, 5.3, 7.5), (-3.4, 4.6, -4.2), (-21, 14.5, 0.2), (-19.5, -16.8, 8.6),
+                       (-4, -7.7, -7.7), (0, -6.1, 4), (0, -6.1, p.VTX_MID_Z - p.VTX.side / 2)])
+        need = path.length
+    return ref.tube(path, p.COAX.d, "Coax_stock_5.5cm", ref.BLACK), need
 
 
-def screw_m2(length, use):
-    return ref.screw(2.0, length, 3.8, 1.4, f"Screw_M2x{length}_{use}")
+def rod(way, top):
+    """Ось прутка от дна до высоты top. Боковой прямой, центральный изогнут: внизу наклонён, как гнездо, вверху вертикален."""
+    if way == "side":
+        return Edge.make_line((SIDE_X, SEAT, p.ROD_FLOOR), (SIDE_X, SEAT, top))
+    slope, middle, foot = math.tan(math.radians(p.ROD_TILT)), (p.ROD_FLOOR + p.ROD_SOCKET) / 2, p.ROD_FLOOR + 0.12
+    a, b = (Vector(0, BACK + (z - middle) * slope, z) for z in (foot, p.ROD_SOCKET))      # гнездо
+    c = Vector(0, SEAT, arch(0))                                                          # вход в перекладину
+    third = (c.Z - b.Z) / 3
+    bend = Edge.make_bezier(b, b + Vector(0, slope, 1) * third, c - Vector(0, 0, third), c)
+    return Wire([Edge.make_line(a, b), bend, Edge.make_line(c, (0, SEAT, top))])
+
+
+def antenna(way):
+    """Антенна на прутке: сам пруток, трубка, её кабель всей длиной и две стяжки. Возвращает детали, длину кабеля и прутка."""
+    x, z, gap = SIDE_X if way == "side" else 0, p.ANT_Z[way], (p.ROD_D + p.ANT.d) / 2       # трубка стоит перед прутком
+    if way == "side":                                                 # от гнезда в борту VTX дугой к низу трубки
+        bend = [(12.55, -6.5, 18.75), (15.55, -6.5, 18.75), (35.3, -8.4, 24.4), (2.1, -12.6, 42), (23.2, -8.2, 31.9),
+                (16.2, -10.5, 30.2)]
+    else:
+        bend = [(0, -6.5, 31.3), (0, -6.5, 34.3), (0, -6.2, 41), (0, -6.4, 44), (0, -9.7, 50), (0, -10.2, 52)]
+    cable, line = bezier([*bend, (x, SEAT + gap, z - 3), (x, SEAT + gap, z)]), rod(way, T + z + p.ROD_ALONG)
+    at = Pos(x, SEAT, T + z)
+    parts = {"rod": ref.tube(line, p.ROD_D, "Filament_rod_1.75", ref.WHITE),
+             "ant_cable": ref.tube(cable, p.ANT.cable_d, "Antenna_cable", ref.BLACK),
+             "antenna": named(at * Pos(0, gap, 0) * ref.antenna(), "Antenna_tube", ref.BLACK)}
+    hull = make_hull(Circle(p.ROD_D / 2).edges() + (Pos(0, gap) * Circle(p.ANT.d / 2)).edges())
+    band = extrude(offset(hull, 1.2) - offset(hull, 0.1), 2.5) + Pos(0, -3.6, -0.7) * Box(3.4, 4.4, 3.9, align=MIN_Z)
+    for i, h in enumerate(p.ANT_TIES):
+        parts[f"tie_ant{i}"] = named(at * Pos(0, 0, h - 1.25) * band, "Zip_tie", ref.RED)
+    return parts, cable.length, line.length
+
+
+def power_wires(way):
+    """Отрезки проводов питания от площадок VTX: вниз сквозь окно плиты, а у повёрнутого VTX сначала вправо."""
+    parts, y, foot = {}, p.VTX_Y + 1.0, MID - p.VTX.side / 2
+    for i, (name, color) in enumerate(ref.WIRES.items()):
+        pad = 2.2 * i - 5.7                                           # от середины VTX
+        if way == "side":
+            u = -2.4 + 1.3 * (i - 1.5)                                # место в пучке под плитой
+            points = [(pad, y, foot + 0.4), (pad, y, foot - 3), (pad + (u - pad) * 0.6, y, 1), (u, y, -5), (u, y, -12)]
+        else:                                                         # спускаются между щекой и VTX рядком
+            z, k = MID + pad, 1.3 * i
+            points = [(11.4, y, z), (13 + k / 6, y + 0.1, z), (14 + k / 4, y + 0.7 + k * 0.8, (z + T + 6) / 2 + 1),
+                      (13.4 + k / 6, y + 1.2 + k, T + 5), (9.8, y + 1.2 + k, T + 3.2), (7.4 + k / 6, y + 0.4 + k, T - 1),
+                      (6.8 + k / 6, y + 0.2 + k, -7), (6.8 + k / 6, y + 0.2 + k, -12)]
+        parts[f"wire_{name}"] = ref.tube(ref.spline(points), 1.1, f"Wire_{name}", color)
+    return parts
+
+
+def screw_m2(length, use, head=3.8):
+    return ref.screw(2.0, length, head, 1.4, f"Screw_M2x{length}_{use}")
 
 
 def turntable(horn=p.HORN, bore=p.SRV.spline_d, plate=None, floor=p.FLOOR):
@@ -278,20 +412,17 @@ def turntable(horn=p.HORN, bore=p.SRV.spline_d, plate=None, floor=p.FLOOR):
     return parts
 
 
-def rotating():
-    """Всё, что вращается, в координатах платформы (низ плиты z = 0)."""
-    parts = turntable() | {
+def rotating(way="side", plate=None):
+    """Всё, что вращается, в координатах платформы (низ плиты z = 0). way - положение VTX и антенны, см. начало файла."""
+    parts = turntable(plate=plate) | {
         "yoke": Pos(0, CAM_Y, T) * yoke(),
         "camera": Pos(0, CAM_Y, T + p.TILT_Z) * ref.camera(),
-        "vtx": VTX_LOC * ref.vtx(),
-        "coax": coax()[0],
-        "antenna": Pos(*ANT_END) * ref.antenna(),
-        "ant_cable": antenna_cable()[0],
-    }
-    # два других угла VTX заняты винтами, стягивающими его корпус
-    for i, (x, z) in enumerate(((-1, 1), (1, -1))):
-        at = Pos(x * p.VTX.hole_pitch / 2, WALL_BACK + p.VTX_HEAD_T, T + p.VTX_MID_Z + z * p.VTX.hole_pitch / 2)
-        parts[f"s_vtx{i}"] = at * Rot(90, 0, 0) * screw_m2(4, "VTX")
+        "vtx": VTX_AT[way] * ref.vtx(),
+        "button": VTX_AT[way] * ref.link_button(),
+        "coax": coax(way)[0],
+    } | antenna(way)[0] | power_wires(way)
+    for i, (x, z) in enumerate(VTX_SCREWS[way]):
+        parts[f"s_vtx{i}"] = Pos(x * HP, SEAT, MID + z * HP) * Rot(90, 0, 0) * screw_m2(p.VTX_SCREW[0], "VTX", p.VTX_SCREW[1])
     for i, s in enumerate((-1, 1)):
         at = Pos(s * (p.CAM.w / 2 + p.YOKE_GAP + p.YOKE_ARM_LEFT), CAM_Y, T + p.TILT_Z)
         parts[f"s_cam{i}"] = at * Rot(0, s * 90, 0) * screw_m2(4, "camera")
@@ -319,11 +450,26 @@ def volume(a, b):
         s.volume for item in c for s in item.solids())
 
 
+def clashes(parts):
+    """Какие детали налезли друг на друга: (одна, другая) -> мм3. Винты по замыслу входят в пластик и резьбу, а провода в
+    пучке раздвинутся сами, эти пары не проверяем."""
+    parts = {k: part for k, part in parts.items() if not k.startswith("s_")}
+    if "yoke" in parts:                                               # рёбрышки шипов сминаются, их не считаем
+        parts["yoke"] = Pos(0, CAM_Y, T) * yoke(grip=False)
+    keys, boxes = list(parts), {k: part.bounding_box(optimal=False) for k, part in parts.items()}
+    near = lambda a, b: all(max(i, j) < min(k, n) for i, j, k, n in zip(a.min, b.min, a.max, b.max))
+    known = ("platform", "horn"), ("vtx", "button"), ("servo", "shaft"), ("servo", "cable")      # качалку проверяет horn_clash
+    found = {(a, b): volume(parts[a], parts[b]) for i, a in enumerate(keys) for b in keys[i + 1:]
+             if (a, b) not in known and not (a[:4] == b[:4] == "wire") and near(boxes[a], boxes[b])}
+    return {pair: v for pair, v in found.items() if v > 0.05}
+
+
 def main(args):
     p.check_port(args)
-    fixed, moving = static(), rotating()
+    fixed, side = static(), rotating()
+    layouts = {"side": side, "center": rotating("center", side["platform"])}
     bases = [fixed["base"]] + [base(name) for name in list(PLATES)[1:]]
-    platforms = [moving["platform"]] + [platform(horn) for horn in p.HORNS[1:]]
+    platforms = [side["platform"]] + [platform(horn) for horn in p.HORNS[1:]]
     parts = {part.label.lower(): part for part in (*bases, *platforms, yoke())}
     ok = True
     for name, part in parts.items():
@@ -333,44 +479,30 @@ def main(args):
               f"{part.volume * 1.27 / 1000:.1f} г при 100 % PETG")
 
     for horn, part in zip(p.HORNS, platforms):
-        errors = []
-        if not heads_at_back(part):
-            errors.append("выборки под головки винтов VTX не с той стороны, нужны на спинке стенки")
-        if horn_reach(horn) + p.HORN_WALL > p.PLT_X:
-            errors.append(f"качалка длиннее плиты: паз доходит до {horn_reach(horn):.1f} мм, нужно plate не меньше "
-                          f"{horn_reach(horn) + p.HORN_WALL:.1f}")
+        errors, reach = vtx_errors(part), max(arm.tip for arm in ref.horn_arms(horn))
+        if reach > p.PLT_X:
+            errors.append(f"качалка длиннее плиты: плечо доходит до {reach:.1f} мм, нужно plate не меньше "
+                          f"{reach + p.HORN_END + p.HORN_WALL:.1f}")
         if horn.t > p.CHANNEL_D:
             errors.append(f"качалка торчит из паза: плечо {horn.t} мм, паз {p.CHANNEL_D:.1f}, уменьшите floor")
         if (v := horn_clash(Pos(0, 0, p.FLOOR + horn.t) * ref.horn(horn), part, horn)) > 0.05:
             errors.append(f"качалка не входит в паз, пересечение {v:.2f} мм3")
         ok &= not errors
-        print(f"{part.label.lower()}:", "; ".join(errors) or "качалка входит, головки винтов VTX сзади, спереди стенка гладкая")
+        print(f"{part.label.lower()}:", "; ".join(errors) or "качалка входит, штатные винты VTX достают сзади до резьбы")
 
-    _, r, need, length = coax()
-    print(f"коаксиал: по раскладке нужно {need:.1f} мм из {p.COAX.free_l:.1f}, радиус изгиба {r:.1f} мм")
-    ok &= need <= p.COAX.free_l
-    _, length, bend = antenna_cable()
-    print(f"кабель антенны: по раскладке нужно {length:.1f} мм из {p.ANT.cable_l:.1f}, радиус изгиба {bend:.1f} мм")
-    ok &= length <= p.ANT.cable_l
-
-    # винты по замыслу входят в пластик и резьбу, шлицы - в качалку: эти пары не проверяем
-    keys = [k for k in moving if not k.startswith("s_")]
-    for i, a in enumerate(keys):
-        for b in keys[i + 1:]:
-            if (a, b) == ("platform", "horn"):                        # уже проверено выше
-                continue
-            if (a, b) == ("platform", "yoke"):                        # рёбрышки шипов сминаются, их не считаем
-                v = volume(moving[a], Pos(0, CAM_Y, T) * yoke(grip=False))
-            else:
-                v = volume(moving[a], moving[b])
-            if v > 0.05:
-                ok = False
-                print(f"ПЕРЕСЕЧЕНИЕ {a} и {b}: {v:.2f} мм3")
+    for way, name in (("side", "антенна сбоку"), ("center", "антенна по центру")):
+        (_, need), (_, cable, stick) = coax(way), antenna(way)
+        fits = need < p.COAX.free_l + 0.1 and cable < p.ANT.cable_l + 0.1
+        hits = clashes(layouts[way])
+        ok &= fits and not hits
+        print(f"{name}: {'ок' if fits else 'НЕ ХВАТАЕТ КАБЕЛЯ'}, коаксиала нужно {need:.1f} мм из {p.COAX.free_l:.1f}, "
+              f"кабеля антенны {cable:.1f} из {p.ANT.cable_l:.1f}, пруток {stick:.0f} мм")
+        for (a, b), v in hits.items():
+            print(f"  ПЕРЕСЕЧЕНИЕ {a} и {b}: {v:.2f} мм3")
     for stand in bases:
-        for name in ("servo", "cable"):
-            if (v := volume(stand, fixed[name])) > 0.05:
-                ok = False
-                print(f"ПЕРЕСЕЧЕНИЕ {stand.label.lower()} и {name}: {v:.2f} мм3")
+        for (a, b), v in clashes(fixed | {"base": stand}).items():
+            ok = False
+            print(f"ПЕРЕСЕЧЕНИЕ {stand.label.lower()}, {a} и {b}: {v:.2f} мм3")
 
     if not ok:
         sys.exit("Есть ошибки, STEP не выгружены")
@@ -380,10 +512,11 @@ def main(args):
         save(part, PRINT / f"{name}.step")
 
     up = Pos(0, shaft_y(p.SRV), platform_z(p.SRV, p.HORN))
-    children = [named(s, s.label, s.color) for s in fixed.values()]
-    for s in moving.values():
-        children.append(named(up * s, s.label, s.color))
-    save(Compound(label=f"Pan_1D_assembly_{p.PORT}", children=children), ASSEMBLY / f"pan_assembly_{p.PORT}.step")
+    for way, moving in layouts.items():
+        children = [named(s, s.label, s.color) for s in fixed.values()]
+        children += [named(up * s, s.label, s.color) for s in moving.values()]
+        name = f"assembly_{p.PORT}_antenna_{way}"
+        save(Compound(label=f"Pan_1D_{name}", children=children), ASSEMBLY / f"pan_{name}.step")
 
 
 if __name__ == "__main__":

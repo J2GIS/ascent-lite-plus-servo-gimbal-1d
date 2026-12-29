@@ -16,23 +16,24 @@ OUT = Path(__file__).resolve().parent / "out"
 
 COLORS = {
     "base": (.95, .55, .15), "platform": (.30, .72, .76), "yoke": (.55, .80, .30), "camera": (.50, .51, .54),
-    "vtx": (.30, .30, .33), "coax": (.13, .13, .14), "antenna": (.16, .16, .17), "ant_cable": (.16, .16, .17),
-    "servo": (.46, .37, .68), "shaft": (.80, .80, .83), "cable": (.85, .45, .15), "horn": (.24, .24, .27),
-    "tie_": (.88, .16, .16), "s_": (.82, .82, .86),
-    "wire": ((.60, .60, .62), (.97, .97, .97), (.12, .12, .12), (.88, .12, .12)),       # T, R, G, V
-    "lead": ((.45, .25, .12), (.86, .12, .10), (.96, .60, .10)),                         # минус, плюс, сигнал
+    "vtx": (.30, .30, .33), "button": (1, .80, .05), "coax": (.13, .13, .14), "antenna": (.16, .16, .17),
+    "ant_cable": (.16, .16, .17), "rod": (.94, .84, .58), "fan": (.36, .44, .62), "servo": (.46, .37, .68),
+    "shaft": (.80, .80, .83), "cable": (.85, .45, .15), "horn": (.24, .24, .27), "tie_": (.88, .16, .16), "s_": (.82, .82, .86),
+    "wire_T": (.60, .60, .62), "wire_R": (.97, .97, .97), "wire_G": (.12, .12, .12), "wire_V": (.88, .12, .12),
+    "lead0": (.45, .25, .12), "lead1": (.86, .12, .10), "lead2": (.96, .60, .10),        # минус, плюс, сигнал
 }
 
 HORN = ["horn", "s_horn0", "s_horn1", "s_horn2"]
 YOKE = ["yoke", "s_yoke0", "s_yoke1"]
-VTX = ["vtx", "s_vtx0", "s_vtx1"]
+WIRES, LONG = ([f"{k}_{name}" for name in "TRGV"] for k in ("wire", "long"))
+VTX = ["vtx", "button", "s_vtx0", "s_vtx1"]
 CAM = ["camera", "s_cam0", "s_cam1", "coax"]
-ANT = ["antenna", "ant_cable", "tie_ant0", "tie_ant1"]
-TOP = ["platform", *HORN, *YOKE, *VTX, *CAM, *ANT, "tie_wire"]
+ANT = ["rod", "antenna", "ant_cable", "tie_ant0", "tie_ant1"]
+TOP = ["platform", *HORN, *YOKE, *VTX, *CAM, *ANT]
+CENTER = ["platform", *HORN, *YOKE, *CAM[:3], *(f"center_{k}" for k in (*VTX, "coax", *ANT, *WIRES))]      # антенна по центру
 SERVO = ["servo", "shaft", "s_tab0", "s_tab1"]
 BASE_SCREWS = [f"s_base{i}" for i in range(4)]
 STAND = ["base", "servo", "shaft", "cable", "s_tab0", "s_tab1", *BASE_SCREWS]
-FREE, TIED = ([f"wire_{k}{i}" for i in range(4)] for k in ("free", "tied"))
 LEAD = ["lead0", "lead1", "lead2"]
 
 
@@ -48,42 +49,42 @@ def old(*groups):
 
 # имя: (детали, направление на камеру, размер картинки)
 FIGURES = {
-    "cover": (new(TOP) + new(STAND) + new(TIED) + new(["tie_base"]), (95, 120, 72), (1600, 1330)),
+    "cover": (new(TOP) + new(STAND) + new(LONG) + new(["tie_base"]), (95, 120, 72), (1600, 1330)),
     "s1": (new(["horn"]), (0, 0, 1), (1600, 760)),
-    "s2": (new(["platform"]) + new(["horn"], 0, 0, 14) + new(HORN[1:], 0, 0, 27), (48, 92, 92), (1600, 1120)),
+    "s2": (new(["platform"]) + new(["horn"], 0, 0, 14) + new(HORN[1:], 0, 0, 27), (-48, 92, 92), (1600, 1120)),
     "s3": (old(["platform"], HORN) + new(["yoke"], 0, 0, 15) + new(["s_yoke0", "s_yoke1"], 0, 0, -15),
            (52, 110, -34), (1600, 1000)),
-    "s4a": (old(["platform"], HORN, YOKE) + new(["vtx"], 0, 0, 27), (58, 108, 62), (1080, 1240)),
-    "s4b": (old(["platform"], HORN, YOKE, ["vtx"]) + new(["s_vtx0", "s_vtx1"], 0, -17, 0), (-62, -122, 66), (1080, 1240)),
-    "s5": (old(["platform"], HORN, YOKE, VTX) + new(FREE) + new(["tie_wire"]), (-50, -100, -66), (1600, 1000)),
-    "s6": (old(["platform"], HORN, YOKE, VTX) + new(["camera", "coax"]) + new(["s_cam1"], 12, 0, 0)
+    "s4a": (old(["platform"], HORN, YOKE) + new(["vtx", "button", *WIRES], 0, 0, 27), (58, 108, 62), (1080, 1240)),
+    "s4b": (old(["platform"], HORN, YOKE, ["vtx", "button"], WIRES) + new(["s_vtx0", "s_vtx1"], 0, -17, 0),
+            (-62, -122, 66), (1080, 1240)),
+    "s5": (old(["platform"], HORN, YOKE, VTX, WIRES) + new(["camera", "coax"]) + new(["s_cam1"], 12, 0, 0)
            + new(["s_cam0"], -12, 0, 0), (-66, 105, 62), (1600, 1040)),
-    "s7": (old(["platform"], HORN, YOKE, VTX, CAM) + new(ANT), (88, -108, 66), (1600, 1100)),
-    "s8": (new(["base"]) + new(["servo", "shaft", "cable"], 27, 0, 0) + new(["s_tab0", "s_tab1"], 0, 0, 14)
+    "s6": (old(["platform"], HORN, YOKE, VTX, WIRES, CAM) + new(ANT), (88, -108, 50), (1200, 1300)),
+    "s7": (new(["base"]) + new(["servo", "shaft", "cable"], 27, 0, 0) + new(["s_tab0", "s_tab1"], 0, 0, 14)
            + new(BASE_SCREWS, 0, 0, 13), (62, -108, 78), (1600, 1040)),
-    "s8b": (new(["base"]) + new(SERVO) + new(LEAD), (20, 95, -70), (1000, 1060)),
-    "s9": (old(STAND) + new(TOP, 0, 0, 19) + new(["s_shaft"], 0, 0, 64), (86, 118, 48), (1240, 1330)),
-    "s10": (old(TOP, STAND) + new(TIED) + new(["tie_base", "tie_wire"]), (-92, -112, 40), (1600, 1100)),
+    "s7b": (new(["base"]) + new(SERVO) + new(LEAD), (20, 95, -70), (1000, 1060)),
+    "s8": (old(STAND) + new(TOP, 0, 0, 19) + new(WIRES, 0, 0, 19) + new(["s_shaft"], 0, 0, 64), (86, 118, 48), (1240, 1330)),
+    "s9": (old(TOP, STAND) + new(LONG) + new(["tie_base"]), (92, -108, 34), (1200, 1240)),
+    "center": (new(CENTER), (78, -112, 46), (1200, 1400)),
+    "fan": (old(["platform"], HORN, YOKE, VTX[:2], WIRES, CAM, ANT) + new(["fan"], 0, -16, 0)
+            + new(["s_fan0", "s_fan1"], 0, -30, 0), (74, -112, 46), (1200, 1200)),
 }
 # здесь кадр строится только по этим деталям, остальное можно обрезать краем картинки
-FOCUS = {"s4b": ("platform", "vtx", "s_vtx"), "s5": ("platform", "tie_wire")}
+FOCUS = {"s4b": ("platform", "vtx", "s_vtx"), "s9": ("platform", "yoke", "base", "s_base", "long", "tie_base")}
 
 
 def color(name):
-    key = max((k for k in COLORS if name.startswith(k)), key=len)
-    value = COLORS[key]
-    return value[int(name[-1])] if isinstance(value[0], tuple) else value
+    name = name.removeprefix("center_").replace("long_", "wire_")
+    return COLORS[max((k for k in COLORS if name.startswith(k)), key=len)]
 
 
-def frame(name, items, meshes, bottom, u, v, size):
+def frame(name, items, meshes, u, v, size):
     """Середина и половина высоты кадра в мм, чтобы детали заняли картинку с полем 6 %."""
     points = []
     for part, shift, _ in items:
         if name in FOCUS and not part.startswith(FOCUS[name]):
             continue
         pts = meshes[part][0] + np.array(shift)
-        if name == "s5":                                          # вид снизу: верх стенки не нужен
-            pts = pts[pts[:, 2] < bottom + 15]
         points.append(np.c_[pts @ u, pts @ v])
     points = np.vstack(points)
     (x0, y0), (x1, y1) = points.min(0), points.max(0)
@@ -93,14 +94,14 @@ def frame(name, items, meshes, bottom, u, v, size):
 
 def draw(name):
     with open(OUT / "parts.pkl", "rb") as f:
-        meshes, at = pickle.load(f)
+        meshes, _ = pickle.load(f)
     items, direction, size = FIGURES[name]
     w = np.array(direction, float) / np.linalg.norm(direction)    # на камеру; u вправо, v вверх по картинке
     up = np.array((0, 1, 0) if abs(w[2]) > 0.99 else (0, 0, 1), float)
     u = np.cross(up, w)
     u /= np.linalg.norm(u)
     v = np.cross(w, u)
-    focus, half = frame(name, items, meshes, at["z0"], u, v, size)
+    focus, half = frame(name, items, meshes, u, v, size)
 
     plot = pv.Plotter(off_screen=True, window_size=size)
     plot.set_background("white")

@@ -22,6 +22,7 @@ def horn_test(horn=p.HORN):
     if hasattr(horn, "long_r"):                                   # крестовая: пробник повторяет форму качалки
         parts = [extrude(a.outline(p.HORN_GAP + WALL, p.HORN_END + WALL), height) for a in ref.horn_arms(horn)]
         body = sum(parts[1:], parts[0]) + Cylinder(horn.hub_d / 2 + p.HUB_GAP + WALL, height, align=MIN_Z)
+        body &= box(-p.PLT_X, 40, -20, 20, 0, height)             # длинное плечо кончается там же, где край платформы
     else:
         x, y = horn.len / 2 + p.HORN_END + WALL, 6.5
         body = box(-x, x, -y, y, 0, height)

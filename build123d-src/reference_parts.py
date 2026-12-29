@@ -20,8 +20,10 @@ MIN_Y = (Align.CENTER, Align.MIN, Align.CENTER)
 MIN_Z = (Align.CENTER, Align.CENTER, Align.MIN)
 MAX_Z = (Align.CENTER, Align.CENTER, Align.MAX)
 
-DARK, GREY, METAL, BLACK, WHITE = (Color(0.20, 0.20, 0.22), Color(0.45, 0.46, 0.48), Color(0.75, 0.75, 0.78),
-                                   Color(0.08, 0.08, 0.08), Color(0.95, 0.95, 0.92))
+DARK, GREY, METAL, BLACK, WHITE, RED, YELLOW = (
+    Color(0.20, 0.20, 0.22), Color(0.45, 0.46, 0.48), Color(0.75, 0.75, 0.78), Color(0.08, 0.08, 0.08),
+    Color(0.95, 0.95, 0.92), Color(0.80, 0.16, 0.14), Color(1.0, 0.84, 0.0))
+WIRES = {"T": Color(0.55, 0.55, 0.58), "R": Color(0.95, 0.95, 0.95), "G": BLACK, "V": Color(0.85, 0.10, 0.10)}   # питание VTX
 
 
 def tag(item):
@@ -104,27 +106,17 @@ def vtx():
     return named(body, "VTX_Ascent_Lite_Plus", DARK)
 
 
+def link_button():
+    """Кнопка привязки VTX, в координатах vtx(). Место снято с картинки в инструкции Caddx, верно примерно до 1 мм."""
+    return named(Pos(p.VTX.side / 2 - 0.2, -4.7, 5.7) * Box(0.9, 2.3, 1.1), "Link_button", YELLOW)
+
+
 def antenna():
     """Начало координат - нижний конец трубки, +Z вверх."""
     thin = p.ANT.d * 0.66
     body = Cylinder(thin / 2, p.ANT.len, align=MIN_Z)
     body += Pos(0, 0, 4.8) * Cylinder(p.ANT.d / 2, 12.8, align=MIN_Z)
     return named(body, "Antenna_tube", BLACK)
-
-
-def antenna_cable(port, end):
-    """Кабель антенны: из борта VTX вбок, вокруг края стенки и снизу в трубку.
-
-    Кривая подобрана как самая короткая при изгибе не круче 5 мм. Возвращает деталь, длину и наименьший радиус изгиба.
-    """
-    a, b = Vector(*port), Vector(*end)
-    path = Edge.make_bezier(a, a + Vector(7.2, 0, 0), a + Vector(8.9, -12.5, -1.9), b + Vector(3.7, 1.1, -9.1),
-                            b - Vector(0, 0, 3.9), b)
-    pts = [path @ (i / 120) for i in range(121)]
-    steps = [q - r for r, q in zip(pts, pts[1:])]
-    bend = min(u.length / max(math.radians(u.get_angle(v)), 1e-9) for u, v in zip(steps, steps[1:]))
-    ring = Wire.make_circle(p.ANT.cable_d / 2, Plane(origin=a, z_dir=(1, 0, 0)))
-    return named(Solid.sweep(Face(ring), path), "Antenna_cable", BLACK), path.length, bend
 
 
 def servo(srv=p.SRV):
@@ -187,13 +179,15 @@ def horn_arms(hrn):
 def horn_screws(hrn):
     """Винты качалки, закручиваются сверху: (плечо, расстояние от оси, длина).
 
-    На концах длинных плеч, в последних отверстиях, M2x6: снизу он торчит на 2 мм, но башенка сервы туда не достаёт.
+    На концах длинных плеч M2x6: снизу он торчит на 2 мм, но башенка сервы туда не достаёт. Он стоит в последнем отверстии,
+    от которого до края плиты ещё есть HORN_EDGE: у длинного плеча крестовой это предпоследнее.
     Ближе к оси, над башенкой, M2x4: у MG90D он кончается вровень с низом платформы. У крестовой это переднее ушко, заднее
     висит в окне для проводов. У двухплечей третьи отверстия. Где над сервой тесно, порт обходится без них, см. PORTS.
     """
     arms = horn_arms(hrn)
     if hasattr(hrn, "long_r"):
-        ends, inner = [(a, a.holes[-1], 6) for a in arms[:2]], [(a, a.holes[1], 4) for a in arms[2:] if a.angle != REAR]
+        ends = [(a, max(r for r in a.holes if r + p.HORN_EDGE <= p.PLT_X), 6) for a in arms[:2]]
+        inner = [(a, a.holes[1], 4) for a in arms[2:] if a.angle != REAR]
     else:
         spot = lambda arm, i, slot: arm.holes[i] if arm.holes else slot             # у EMAX прорезь, место любое
         ends, inner = [(a, spot(a, -1, 12.2), 6) for a in arms], [(a, spot(a, 2, 8.3), 4) for a in arms]
@@ -253,10 +247,13 @@ def coax_points(cam, port, length, n=160):
     return pts, r, math.hypot(base, zp - z0)
 
 
-def tube(pts, d, label, color, step=4):
-    """Трубка диаметром d вдоль точек."""
-    knots = pts[::step] + ([] if (len(pts) - 1) % step == 0 else [pts[-1]])
-    path = Edge.make_spline(knots, tangents=[pts[1] - pts[0], pts[-1] - pts[-2]])
-    ring = Wire.make_circle(d / 2, Plane(origin=pts[0], z_dir=pts[1] - pts[0]))
-    return named(Solid.sweep(Face(ring), path), label, color), path.length
+def spline(points):
+    """Плавная линия через точки. На концах идёт вдоль первого и последнего отрезка."""
+    pts = [Vector(*q) for q in points]
+    return Edge.make_spline(pts, tangents=[pts[1] - pts[0], pts[-1] - pts[-2]])
 
+
+def tube(path, d, label, color):
+    """Провод, кабель или пруток диаметром d вдоль линии."""
+    ring = Wire.make_circle(d / 2, Plane(origin=path @ 0, z_dir=path % 0))
+    return named(Solid.sweep(Face(ring), path), label, color)
