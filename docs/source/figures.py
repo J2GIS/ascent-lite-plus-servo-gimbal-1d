@@ -78,7 +78,7 @@ FIGURES = {
     "s7b": (new(["base"]) + new(SERVO) + new(LEAD), (20, 95, -70), (1000, 1060)),
     "s8": (old(STAND) + new(TOP, 0, 0, 19) + new(WIRES, 0, 0, 19) + new(["s_shaft"], 0, 0, 64), (86, 118, 48), (1240, 1330)),
     "s9": (old(TOP, STAND) + new(LONG) + new(["tie_base"]), (92, -108, 34), (1200, 1240)),
-    "center": (new(CENTER), (78, -112, 46), (1200, 1400)),
+    "center": (new(CENTER), (108, -68, 44), (1200, 1400)),
     "fan": (old(["platform"], HORN, YOKE, VTX[:2], WIRES, CAM, ANT) + new(["fan"], 0, -16, 0)
             + new(["s_fan0", "s_fan1"], 0, -30, 0), (74, -112, 46), (1200, 1200)),
 }

@@ -34,7 +34,7 @@ BACK = SEAT - p.CHEEK_REAR                   # задние края щёк
 TOP = MID + HP + p.EAR_TOP                   # верх спинки
 SPAN = HP - p.EAR * math.sqrt(2) + p.BAR - p.EAR_TOP      # до |x| = SPAN перекладина снизу ровная, дальше под 45 градусов
 SPLAY = math.atan2(p.WIDTH / 2 - p.CHEEK_X, p.CHEEK_Y - BACK)                  # угол раструба от продольной оси
-LIP = (p.VTX_Y - BACK - p.CHEEK_T * math.sin(SPLAY)) / math.cos(SPLAY)         # вдоль щеки: на всю высоту она до дна VTX
+LIP = (p.VTX_Y + p.CHEEK_FRONT - BACK - p.CHEEK_T * math.sin(SPLAY)) / math.cos(SPLAY)      # вдоль щеки: досюда она на всю высоту
 ROD_R = (p.ROD_D + p.ROD_GAP) / 2
 # Боковой пруток на равном расстоянии от головки винта и от наружной грани щеки, стенки с обеих сторон по 1 мм
 SIDE_X = (HP + p.EAR_ROOM + (p.CHEEK_X + p.CHEEK_REAR * math.tan(SPLAY)) * math.cos(SPLAY)) / (1 + math.cos(SPLAY))
@@ -204,13 +204,15 @@ def contour():
 def deck():
     """Плита с окном под VTX: сквозь него проходят штекер и провода питания, а снизу достают до кнопки привязки. Заднее
     ушко крестовой качалки висит в окне, если мешает штекеру, его подрезают по краю."""
-    shape = contour()
-    if p.PLT_X > p.WIDTH / 2:                                         # длинная качалка: у плиты крылья под её плечи
-        shape += RectangleRounded(2 * p.PLT_X, -2 * p.CHEEK_Y, 1.5)
     (w, front), (x0, y1) = p.WIRE_WINDOW, p.LINK_NOTCH
-    shape -= Pos(0, (SEAT + front) / 2) * RectangleRounded(w, front - SEAT, 1.5)
+    shape = contour() - Pos(0, (SEAT + front) / 2) * RectangleRounded(w, front - SEAT, 1.5)
     shape -= Pos((x0 + w / 2) / 2, y1 - 2.2) * RectangleRounded(w / 2 - x0, 4.4, 1.2)
     return extrude(shape, T)
+
+
+def wings():
+    """Крылья плиты под плечи длинной качалки: то, чем она шире спинки."""
+    return extrude(RectangleRounded(2 * p.PLT_X, -2 * p.CHEEK_Y, 1.5) - contour(), T)
 
 
 def arch(x):
@@ -270,7 +272,10 @@ def rod_seats():
 def platform(horn=p.HORN):
     """Платформа: плита с пазом под качалку, сзади спинка под VTX. Низ плиты z = 0, он же ложится на стол."""
     stands, holes = rod_seats()
-    body = deck() + back() + stands - holes - horn_seat(horn)
+    body = deck() + back()
+    if p.PLT_X > p.WIDTH / 2:                                         # после щёк: их дуга кончается уже над крылом
+        body += wings()
+    body = body + stands - holes - horn_seat(horn)
     for x, z in vtx_holes():                                          # винты VTX идут сзади вперёд, головка ложится на ушко
         body -= Pos(x, SEAT, z) * Rot(-90, 0, 0) * Cylinder(p.M2_CLEAR / 2, p.EAR_T, align=MIN_Z)
     for s in (-1, 1):                                                 # пазы вилки
@@ -386,8 +391,8 @@ def power_wires(way):
             points = [(pad, y, foot + 0.4), (pad, y, foot - 3), (pad + (u - pad) * 0.6, y, 1), (u, y, -5), (u, y, -12)]
         else:                                                         # спускаются между щекой и VTX рядком
             z, k = MID + pad, 1.3 * i
-            points = [(11.4, y, z), (13 + k / 6, y + 0.1, z), (14 + k / 4, y + 0.7 + k * 0.8, (z + T + 6) / 2 + 1),
-                      (13.4 + k / 6, y + 1.2 + k, T + 5), (9.8, y + 1.2 + k, T + 3.2), (7.4 + k / 6, y + 0.4 + k, T - 1),
+            points = [(11.4, y, z), (12.5, y + 0.1, z), (13, y + 0.7 + k * 0.8, (z + T + 6) / 2 + 1),
+                      (13.1 + k / 6, y + 1.2 + k, T + 5), (9.8, y + 1.2 + k, T + 3.2), (7.4 + k / 6, y + 0.4 + k, T - 1),
                       (6.8 + k / 6, y + 0.2 + k, -7), (6.8 + k / 6, y + 0.2 + k, -12)]
         parts[f"wire_{name}"] = ref.tube(ref.spline(points), 1.1, f"Wire_{name}", color)
     return parts

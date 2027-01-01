@@ -110,7 +110,7 @@ def anchors(meshes):
         # остальное в координатах сборки
         "tie_base": m.TIE_Y, "lead": p.SEAT_YC - p.SRV.body_l / 2 - 2.9,
         "coax": far("coax", 0, -1), "cable": far("ant_cable", 0, 1), "loop": far("long_V", 1, -1, p.BASE_T + 8),
-        "center_coax": far("center_coax", 0, -1), "center_wire": far("center_wire_V", 0, 1),
+        "center_coax": far("center_coax", 1, -1), "center_wire": far("center_wire_V", 0, 1),
     }
 
 

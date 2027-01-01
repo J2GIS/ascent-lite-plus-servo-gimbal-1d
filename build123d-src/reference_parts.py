@@ -262,7 +262,8 @@ def coax_points(cam, port, length, n=160):
 def spline(points):
     """Плавная линия через точки. На концах идёт вдоль первого и последнего отрезка."""
     pts = [Vector(*q) for q in points]
-    return Edge.make_spline(pts, tangents=[pts[1] - pts[0], pts[-1] - pts[-2]])
+    ends = [(pts[1] - pts[0]).normalized(), (pts[-1] - pts[-2]).normalized()]
+    return Edge.make_spline(pts, tangents=ends, scale=False)                # с scale=True концы раскачивает в лишние петли
 
 
 def tube(path, d, label, color):

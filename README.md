@@ -28,10 +28,11 @@ This is not a stabiliser: the servo simply points the camera where the channel t
 | **SG90** or **EMAX ES08MA** servo | the base fits, the platform needs [a port](#other-servos) |
 | a chassis of your own | four M3 holes 30 × 40 mm apart, or [another base plate](#other-vehicles) |
 
-Sizes of the camera, VTX, antenna, servos and horns, each with its source, live in a separate knowledge base in Russian,
-[3d-design-skills](https://github.com/J2GIS/3d-design-skills), together with STEP mock-ups:
-[camera, VTX and antenna](https://github.com/J2GIS/3d-design-skills/tree/main/skills/fpv/ascent_lite_plus),
-[servo and horns](https://github.com/J2GIS/3d-design-skills/tree/main/skills/servos/mg90d). Only copies of the numbers are
+Sizes of the camera, VTX, antenna, servos and horns, each with its source, live in a separate knowledge base,
+[3d-design-skills](https://github.com/J2GIS/3d-design-skills), together with STEP and STL mock-ups:
+[camera, VTX and antenna](https://github.com/J2GIS/3d-design-skills#walksnail-ascent-lite-dimensions-camera-vtx-antenna),
+[servos](https://github.com/J2GIS/3d-design-skills#servo-dimensions-mg90d-mg90s-sg90-es08ma) and
+[horns](https://github.com/J2GIS/3d-design-skills#servo-horn-dimensions-mg90d-mg90s-sg90-es08ma). Only copies of the numbers are
 kept here, in [build123d-src/sizes](build123d-src/sizes).
 
 ## What to print
@@ -44,8 +45,9 @@ Three parts, already turned the way they lie on the bed:
 | `camera_yoke.step` | [3D&nbsp;view](print/stl/camera_yoke.stl) | camera yoke, the same for every servo |
 | `pan_base_rc_car.step` | [3D&nbsp;view](print/stl/pan_base_rc_car.stl) | base for the servo, held by four M3 screws 30 × 40 mm apart |
 
-PETG, 0.2 mm layers, 3 walls, 15 % infill, no supports. On a Bambu Lab A1 with a 0.4 mm nozzle all three take 1 hour
-7 minutes and 15 g of plastic.
+PETG, 0.2 mm layers, 3 walls, 15 % infill, supports off. Print the platform apart from the other two parts, or
+[its back may come out brittle](#the-back-of-the-platform-is-brittle). On a Bambu Lab A1 with a 0.4 mm nozzle the platform takes
+50 minutes and 5 g of plastic, the yoke and the base together 42 minutes and 10 g.
 
 Next to them:
 
@@ -98,6 +100,18 @@ in PETG with a 0.4 mm nozzle, it clicks in and has no play. Printers differ, so 
 
 <img src="https://raw.githubusercontent.com/J2GIS/ascent-lite-plus-servo-gimbal-1d/main/docs/servo-horn-pocket.png" width="420" alt="MG90D cross servo horn above its pocket in the 3D-printed platform, with M2 screws">
 
+### The back of the platform is brittle
+
+On one bed with the other parts and with supports it came out very brittle. It became strong after three changes, which
+have not been tested one by one:
+
+- **The platform is printed apart from the yoke and the base.** Next to them the slicer lays the lower part of the back at
+  70–120 mm/s. With only the platform on the bed it slows down to 10–15 mm/s by itself.
+- **Supports are off.** The slicer puts them under the crossbar of the back, and they have to be broken out of a thin frame.
+  The crossbar prints as a bridge without them.
+- **The side walls of the back are deeper: 6 mm instead of 4.** The files already have this. By calculation the layers part
+  at a fore-and-aft load 1.6 times higher than before.
+
 ### The camera turns only ±45°
 
 That is what an MG90D does on the usual 988–2012 µs. By the model the mount is free for the full ±90°, the rest depends on the
@@ -122,12 +136,14 @@ The platform is the same, the VTX stands on it in two ways:
 ## What has been tested
 
 - **Printed and assembled:** the platform for the cross horn and the yoke. The horn clicks into the pocket, the yoke holds on
-  its pegs even without screws, the stock M2×4 reach the VTX thread, the antenna rod goes in all the way.
-- **Not printed yet:** the platform for the two-arm horn, only its pocket is different.
-- **The base** in its present width of 36.4 mm is not printed yet. The earlier one, 39 mm, fitted, and the servo holder is the
-  same. The present one has a narrower plate and a slot that lets the servo wire down.
+  its pegs even without screws, the stock M2×4 reach the VTX thread, the antenna rod goes in all the way. The side walls of
+  the back were made deeper later, 6 mm instead of 4: this platform is printed, and its back is strong.
+- **Printed, the fit not checked yet:** the platform for the two-arm horn, only its pocket is different, and the base in its
+  present width of 36.4 mm. The earlier base, 39 mm, fitted, and the servo holder is the same. The present one has a narrower
+  plate and a slot that lets the servo wire down.
 - **Only by calculation:** the antenna in the centre with the coax looped under the VTX, the fan, the fit of the other servos,
-  the 1.7 mm gap above the servo, the ±90° travel.
+  the 1.7 mm gap above the servo, the ±90° travel and the room for a USB plug when the antenna is at the side: the left wall
+  ends at the edge of the port.
 
 If you print it, [open an issue](https://github.com/J2GIS/ascent-lite-plus-servo-gimbal-1d/issues) and tell what fitted and
 what did not, most of all with another servo.

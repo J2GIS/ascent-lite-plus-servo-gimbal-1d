@@ -41,11 +41,13 @@ PAIRS = [
     ("Ascent Lite+ Servo Gimbal 1D, сборка", "Ascent Lite+ Servo Gimbal 1D, assembly"),
     ("Что понадобится", "What you need"),
     ("""<b>Печать:</b> три детали из папки <b>print</b>: pan_platform_mg90d_cross, camera_yoke и pan_base_rc_car.
-        PETG, слой 0,2 мм, 3&nbsp;стенки, заполнение 15 %, поддержки не нужны. На Bambu Lab A1 все три вместе
-        занимают 1&nbsp;час 7&nbsp;минут и 15&nbsp;г пластика.""",
+        PETG, слой 0,2 мм, 3&nbsp;стенки, заполнение 15 %, <b class='r'>поддержки выключить</b>. Платформу печатайте
+        отдельно от двух других деталей, иначе её тонкая спинка может выйти хрупкой. На Bambu Lab A1 платформа занимает
+        50&nbsp;минут и 5&nbsp;г пластика, вилка с основанием 42&nbsp;минуты и 10&nbsp;г.""",
      """<b>Print:</b> three parts from the <b>print</b> folder: pan_platform_mg90d_cross, camera_yoke and
-        pan_base_rc_car. PETG, 0.2 mm layers, 3&nbsp;walls, 15 % infill, no supports. On a Bambu Lab A1 all three
-        together take 1&nbsp;hour 7&nbsp;minutes and 15&nbsp;g of plastic."""),
+        pan_base_rc_car. PETG, 0.2 mm layers, 3&nbsp;walls, 15 % infill, <b class='r'>supports off</b>. Print the
+        platform apart from the other two parts, or its thin back may come out brittle. On a Bambu Lab A1 the platform
+        takes 50&nbsp;minutes and 5&nbsp;g of plastic, the yoke and the base 42&nbsp;minutes and 10&nbsp;g."""),
     ("""<b>Из комплектов:</b> камера, передатчик, коаксиал и антенна Ascent Lite+, серва MG90D с чёрной крестовой
         качалкой.""",
      "<b>From the kits:</b> the Ascent Lite+ camera, VTX, coax and antenna, an MG90D servo with the black cross horn."),
@@ -125,23 +127,24 @@ PAIRS = [
         2×8. Кончики должны выйти сверху на 0,8 мм.""",
      """Push the pegs of the yoke into the slots of the platform, bevelled corners forward, and press until the yoke
         lies flat on the platform. The pegs are a tight fit, and the yoke holds even without screws. For a drone
-        still drive two 2×8 self-tappers from below. Their tips should come out 0.8 mm at the top."""),
+        still drive two 2×8 self-tappers from below. Their tips come out 0.8 mm at the top."""),
     ("саморез 2×8", "2×8 self-tapper"),
     ("вилка", "yoke"),
     ("Прикрутите передатчик", "Screw on the VTX"),
     ("""Кабель питания подключите заранее. Передатчик опускается между спинкой и вилкой и прижимается к ушкам спинки
         <b>дном</b>: рёбра охлаждения вперёд, надпись V&nbsp;G&nbsp;R&nbsp;T вниз. Штекер и провода проходят в окно
-        под ним.""",
+        под ним. Если понадобится USB, подключитесь к нему до установки: слева щека спинки доходит до края
+        разъёма.""",
      """Connect the power cable first. The VTX goes down between the back and the yoke and rests on the lugs of the
         back with its <b>bottom</b>: cooling fins forward, V&nbsp;G&nbsp;R&nbsp;T marking down. The plug and the
-        wires pass through the window below it."""),
+        wires pass through the window below it. If you need the USB port, use it before fitting: on the left the
+        side wall of the back ends at its edge."""),
     ("""Штатные винты M2×4 закручиваются <b class='r'>сзади</b>, головка ложится прямо на ушко. Нужны два: <b>левый
         верхний</b> и <b>правый нижний</b>. Не давите: винт входит в передатчик всего на 2 мм. Передатчик можно
         поставить и антенной вверх, это вариант на стр. 8. Выберите сейчас, винты у него в двух других отверстиях.""",
      """The stock M2×4 screws go in <b class='r'>from behind</b>, the head sits right on the lug. Two are needed:
         <b>top left</b> and <b>bottom right</b>. Do not force them: the screw goes only 2 mm into the VTX. The VTX
-        can also stand with the antenna up, that option is on page 8. Decide now, its screws go into the other two
-        holes."""),
+        can also stand antenna up, that option is on page 8. Decide now: its screws go into the other two holes."""),
     ("вид спереди", "front view"),
     ("рёбра вперёд", "fins\nforward"),
     ("V G R T вниз", "V G R T\ndown"),
